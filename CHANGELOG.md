@@ -1,4 +1,21 @@
 # Changelog
+## 1.0.19 — 2026-11-28
+
+### `mandate attack`: the published attack table is the test
+- **`mandate attack [--text]`** runs twelve attacks against the installed build: replay, amount
+  tamper, target swap, cross-audience grant, expired grant, ledger truncation, self-approval,
+  forged signature, salt stripping, unknown effect, prompt injection in a tool response, and argv
+  swap. Each row carries the refusal type and the release that closed it; exit 1 if any attack
+  succeeds.
+- **`not_covered` is printed every run** (wrapper bypass, host without cgroup v2, compromised agent
+  host, injection-free malicious tool output). A table without that section is a sales document.
+- `docs/ATTACKS.md` reproduces the table and names the mechanism behind each row.
+- Three checks were wrong in the first draft and the tests caught them: an expired grant that was
+  not expired (clock not supplied), a forged-signature check whose `or`-expression never raised, and
+  a self-approval check that failed on the signature instead of the four-eyes rule.
+- 10 tests (`tests/test_attack.py`), including a test that the harness counts a silently-allowed
+  effect as a **miss**, not a block.
+
 ## 1.0.18 — 2026-11-28
 
 ### A SIEM connector a SOC can test

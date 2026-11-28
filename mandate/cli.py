@@ -750,6 +750,10 @@ def main(argv=None) -> int:
     p_exec.add_argument("--out", default=None, help="write the intent here (for approval)")
     p_exec.add_argument("rest", nargs=argparse.REMAINDER)
 
+    p_attack = sub.add_parser("attack", help="run the published attack table against this build")
+    p_attack.add_argument("--text", action="store_true", help="table instead of JSON")
+    p_attack.add_argument("--out", default=None)
+
     p_siem = sub.add_parser("siem", help="send findings to a SIEM in ECS/OCSF/CEF/LEEF")
     p_siem.add_argument("--ledger", default="ledger.jsonl")
     p_siem.add_argument("--mcp-ledger", dest="mcp_ledger", default="")
@@ -1884,6 +1888,15 @@ def main(argv=None) -> int:
             res = anchor.verify_anchor(args.ledger, args.token, args.ca)
             _emit(res, None)
             return 0 if res.get("valid") else 4
+
+        if args.cmd == "attack":
+            from . import attack as attack_mod
+            res = attack_mod.run()
+            if args.text:
+                print(attack_mod.render(res))
+                return 0 if res["ok"] else 1
+            _emit(res, args.out)
+            return 0 if res["ok"] else 1
 
         if args.cmd == "siem":
             from . import siem as siem_mod
