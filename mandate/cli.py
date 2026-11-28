@@ -775,6 +775,13 @@ def main(argv=None) -> int:
     p_vex.add_argument("--check", action="store_true")
     p_vex.add_argument("--out", default=None)
 
+    p_cmp = sub.add_parser("compare", help="diff controls or policy against an older tag")
+    p_cmp.add_argument("--kind", default="controls", choices=("controls", "policy"))
+    p_cmp.add_argument("--since", default="", help="git tag to read the old file from")
+    p_cmp.add_argument("--old", default="")
+    p_cmp.add_argument("--new", default="")
+    p_cmp.add_argument("--out", default=None)
+
     p_wv = sub.add_parser("warden-verify", help="verify a halt record offline (signature, claim, chain)")
     p_wv.add_argument("--record", required=True)
     p_wv.add_argument("--ledger", default="")
@@ -2033,6 +2040,25 @@ def main(argv=None) -> int:
                 return 0 if res["ok"] else 4
             _emit(doc, args.out)
             return 0
+
+        if args.cmd == "compare":
+            from . import compare as cmp_mod
+            name = "controls.json" if args.kind == "controls" else "policy.json"
+            default = os.path.join(os.path.dirname(core.__file__), "data", name)
+            rel = "mandate/data/" + name
+            try:
+                old = cmp_mod.load_json_arg(args.old, args.since, default, rel)
+                new = cmp_mod.load_json_arg(args.new, "", default, rel)
+            except (cmp_mod.CompareError, OSError, ValueError) as exc:
+                _emit({"error": "CompareError", "message": str(exc)[:200]}, None)
+                return 3
+            res = (cmp_mod.diff_controls(old, new) if args.kind == "controls"
+                   else cmp_mod.diff_policy(old, new))
+            if args.out:
+                _emit(res, args.out)
+            else:
+                print(cmp_mod.render(res))
+            return 0 if res["ok"] else 4
 
         if args.cmd == "warden-verify":
             from . import warden as warden_mod

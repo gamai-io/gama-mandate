@@ -1,4 +1,19 @@
 # Changelog
+## 1.0.30 — 2026-11-28
+
+### `mandate compare`: what actually moved between two of our versions
+- **`mandate compare --kind controls|policy [--since TAG] [--old F] [--new F]`** reads the older file
+  from a git tag and reports, per row, `improved`, `regressed`, `edited`, `added`, `removed` or
+  `same`. A regression (`have` → `partial`) exits 4, because that is the row that matters.
+- **Policy diffs flag widened limits explicitly**: a `max_auto` that grew is listed under
+  `widened_limits` — the edit nobody notices in review — while a tightened limit or a new `deny` is
+  fine and visible.
+- **Honest first result**: comparing `v1.0.1` (where the control matrix was introduced) with today
+  shows six rows `edited` and **no status moved** — still 3 `have` / 9 `partial`. The evidence behind
+  each row changed (worm-verify, egress rules, detection sequences, procurement pack, change
+  verification); the statuses did not, and the diff says exactly that instead of implying progress.
+- 11 tests (`tests/test_compare.py`).
+
 ## 1.0.29 — 2026-11-28
 
 ### Halt records are signed and verifiable; the scenario is published
