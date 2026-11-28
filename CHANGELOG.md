@@ -1,4 +1,17 @@
 # Changelog
+## 1.0.35 — 2026-11-28
+
+### The rest of the open items closed, and one stale claim corrected
+- **`gamai-plugins 0.2.6` is yanked** (reason: *superseded: README contradicted the code*) through the
+  PyPI web UI — the item that had been waiting on a support ticket.
+- **A stale claim in our own docs corrected**: `docs/PROCUREMENT_ANSWERS.md` still said provenance
+  starts at **1.0.34** and that everything up to it was uploaded with a token. It starts at **1.0.7**;
+  1.0.0–1.0.6 are the unattested versions. Understating our own evidence is still a false statement.
+- **Site footer** now links the pages that were only reachable by URL: public release log, end-to-end
+  scenario, supplier questionnaire, measurements, backup, security — in both languages.
+- The measurement bullet said `2/8` attested after the trusted-publishing fix; it now says **8/8**.
+- `docs/SUPPLY_CHAIN.md` and `docs/QUESTIONNAIRE.md` regenerated from the live 8/8 matrix.
+
 ## 1.0.34 — 2026-11-28
 
 ### Trusted publishing for all eight packages: 8/8 attested
