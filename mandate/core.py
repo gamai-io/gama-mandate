@@ -34,6 +34,10 @@ class CommitmentMismatch(MandateError):
     pass
 
 
+class IdentityRequired(MandateError):
+    """Policy asked for an approver identity (acr/amr/issuer) and the grant did not satisfy it."""
+
+
 class GrantInvalid(MandateError):
     pass
 
@@ -413,7 +417,8 @@ def build_grant_core(commitment: str, approver: str, max_uses: int = 1,
                      ttl_s: int = 900, nonce: str | None = None,
                      render_hash: str = "", agent: str = "",
                      audience: str = "", policy_fingerprint: str = "",
-                     commitment_alg: str = "", commitment_salt: str = "") -> dict:
+                     commitment_alg: str = "", commitment_salt: str = "",
+                     approver_identity: dict | None = None) -> dict:
     now = int(time.time())
     body = {
         "v": VERSION,
@@ -430,6 +435,9 @@ def build_grant_core(commitment: str, approver: str, max_uses: int = 1,
         body["commitment_alg"] = str(commitment_alg)
     if commitment_salt:
         body["commitment_salt"] = str(commitment_salt)
+    if approver_identity:
+        # inside the signed core: an agent cannot add an identity after the approver signed
+        body["approver_identity"] = approver_identity
     return body
 
 
@@ -653,6 +661,13 @@ def verify_authorization(intent: dict, grant_obj: dict, signers_path: str,
     intent = normalize_intent(intent)
     policy_obj = policy if isinstance(policy, dict) else load_policy()
     decision = check(intent, policy_obj)
+    from . import idp as _idp
+    requirement = policy_obj.get("require_idp") or {}
+    ident = ((grant_obj or {}).get("grant") or {}).get("approver_identity") or {}
+    verdict = _idp.check(ident, requirement)
+    if not verdict["ok"]:
+        raise IdentityRequired("approver identity refused: %s (%s)"
+                               % (verdict.get("detail"), verdict.get("code")))
     approved_digest = str(((grant_obj or {}).get("grant") or {}).get("policy_digest") or "")
     if approved_digest and approved_digest != policy_digest(policy_obj):
         raise PolicyDenied("policy changed since approval: %s != %s"

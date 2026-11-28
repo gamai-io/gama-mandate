@@ -480,6 +480,8 @@ def main(argv=None) -> int:
     p_grant.add_argument("--proposal", required=True)
     p_grant.add_argument("--approver", required=True)
     p_grant.add_argument("--key", required=True)
+    p_grant.add_argument("--idp", default=None, help="OIDC id token to bind into the grant")
+    p_grant.add_argument("--idp-key", dest="idp_key", default=None)
     p_grant.add_argument("--ttl", type=int, default=900)
     p_grant.add_argument("--audience", default="",
                          help="broker name this grant is bound to")
@@ -749,6 +751,13 @@ def main(argv=None) -> int:
     p_exec.add_argument("--check", action="store_true", help="print the intent, run nothing")
     p_exec.add_argument("--out", default=None, help="write the intent here (for approval)")
     p_exec.add_argument("rest", nargs=argparse.REMAINDER)
+
+    p_idp = sub.add_parser("idp", help="approver identity from an OIDC id token")
+    p_idp.add_argument("--token", required=True)
+    p_idp.add_argument("--key", default=None, help="PEM or JWKS to verify the token signature")
+    p_idp.add_argument("--require-acr", dest="require_acr", default=None)
+    p_idp.add_argument("--require-amr", dest="require_amr", action="append", default=None)
+    p_idp.add_argument("--out", default=None)
 
     p_vex = sub.add_parser("vex", help="CycloneDX VEX for this package (empty is honest)")
     p_vex.add_argument("--statement", action="append", default=None,
@@ -1165,6 +1174,18 @@ def main(argv=None) -> int:
                 _emit({"error": "ProposalMismatch",
                        "message": "proposal does not match its intent"}, None)
                 return 3
+            _identity = None
+            if getattr(args, "idp", None):
+                from . import idp as idp_mod
+                token_text = pathlib.Path(args.idp).read_text(encoding="utf-8").strip()
+                idp_key = ""
+                if getattr(args, "idp_key", None):
+                    idp_key = pathlib.Path(args.idp_key).read_text(encoding="utf-8")
+                try:
+                    _identity = idp_mod.identity(token_text, idp_key)
+                except idp_mod.MandateError as exc:
+                    _emit({"error": "IdpError", "message": str(exc)[:200]}, None)
+                    return 3
             sod = governance.check_separation_of_duties(intent, args.approver)
             if not sod["allow"]:
                 _emit({"error": "SeparationOfDuties", "message":
@@ -1177,7 +1198,8 @@ def main(argv=None) -> int:
                 agent=str(intent["actor"]["agent"]),
                 audience=args.audience,
                 policy_fingerprint=core.policy_digest(core.load_policy(args.policy)),
-                commitment_alg=_alg, commitment_salt=_salt)
+                commitment_alg=_alg, commitment_salt=_salt,
+                approver_identity=_identity)
             _emit(core.make_grant(grant_core, args.key), args.out)
             return 0
 
@@ -1895,6 +1917,25 @@ def main(argv=None) -> int:
             res = anchor.verify_anchor(args.ledger, args.token, args.ca)
             _emit(res, None)
             return 0 if res.get("valid") else 4
+
+        if args.cmd == "idp":
+            from . import idp as idp_mod
+            token = pathlib.Path(args.token).read_text(encoding="utf-8").strip()
+            key_text = pathlib.Path(args.key).read_text(encoding="utf-8") if args.key else ""
+            try:
+                block = idp_mod.identity(token, key_text)
+            except idp_mod.MandateError as exc:
+                _emit({"error": "IdpError", "message": str(exc)[:200]}, None)
+                return 3
+            requirement = {}
+            if args.require_acr:
+                requirement["acr"] = [args.require_acr]
+            if args.require_amr:
+                requirement["amr"] = list(args.require_amr)
+            verdict = idp_mod.check(block, requirement)
+            _emit({"identity": block, "strength": idp_mod.strength(block),
+                   "requirement": requirement, "check": verdict}, args.out)
+            return 0 if verdict["ok"] else 4
 
         if args.cmd == "vex":
             from . import vex as vex_mod

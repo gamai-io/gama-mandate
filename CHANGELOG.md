@@ -1,4 +1,20 @@
 # Changelog
+## 1.0.23 — 2026-11-28
+
+### Approver identity: acr/amr inside the signed grant
+- **`mandate idp --token id_token.jwt [--key PEM|JWKS] [--require-acr/--require-amr]`** decodes an
+  OIDC id token, verifies RS256/ES256 offline when a key is given, and reports the block to bind.
+- **`mandate grant --idp token --idp-key key`** puts `approver_identity` (iss, sub, acr, amr,
+  id_token_sha256, verified_at) **inside the signed core**, so an agent cannot add or upgrade it after
+  the approver signed — a changed `acr` breaks the signature.
+- **Policy can require it**: `require_idp: {issuer, acr[], amr[], min_strength}`. A refusal is a named
+  code (`identity_missing`, `identity_issuer`, `identity_acr`, `identity_strength`, `identity_amr`)
+  recorded in the chain like any other refusal.
+- Strength is an explicit table (`pwd` 1, `mfa`/`silver` 2, `phrh`/`gold` 3), and an unknown `acr` is
+  0 — a policy that needs 2 refuses it instead of assuming.
+- 16 tests (`tests/test_idp.py`): RS256 and ES256, tampered claim, `alg: none`, every requirement code,
+  the signed-core property, and a CLI round trip.
+
 ## 1.0.22 — 2026-11-28
 
 ### Fixed
