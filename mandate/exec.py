@@ -26,6 +26,18 @@ import time
 from . import core
 
 
+def _cwd() -> str:
+    """Current directory, or a safe stand-in when the caller's cwd was deleted under it.
+
+    A test suite (or a long-running agent) can hold a deleted directory; an intent is not the
+    place to discover that, and refusing to build one for that reason is not useful.
+    """
+    try:
+        return os.getcwd()
+    except OSError:
+        return os.path.abspath(os.path.dirname(__file__) or ".")
+
+
 class ExecError(Exception):
     pass
 
@@ -41,7 +53,7 @@ def build_intent(argv: list[str], agent: str = "agent@exec", approver: str = "op
         "params": {
             "argv": list(argv),
             "resolved": binary,
-            "cwd": os.path.abspath(cwd or os.getcwd()),
+            "cwd": os.path.abspath(cwd or _cwd()),
             "env_names": sorted(env_names or []),
         },
         "revert": "irreversible",

@@ -1,4 +1,19 @@
 # Changelog
+## 1.0.28 — 2026-11-28
+
+### One scenario through every layer, and the kit result as a document
+- **`tools/scenario.py [--write docs/SCENARIO.md]`** runs policy → PDP record (OPA) → salted
+  commitment → signed grant with approver identity → redeem/verify → `mandate exec` → MCP gateway
+  with an injected answer → SIEM export → audit pack → bundle verified by the **independent JS
+  verifier** → attack table → PDP re-verification. 13 steps, all green, in under a second; each row
+  only passes if the artefact it produced verifies downstream.
+- **`docs/SCENARIO.md`** reproduces the table and explains what each layer proves;
+  `tests/test_scenario.py` fails if a step disappears or the document stops matching the run.
+- **`docs/CONFORMANCE_RESULTS.md`** records the kit result (11/11) with the date, the version and the
+  exact verifier command — and states why it is not a badge: a verifier that accepts everything
+  scores 0/11, because four cases must be rejected.
+- 6 tests (`tests/test_scenario.py`).
+
 ## 1.0.27 — 2026-11-28
 
 ### The kill switch now has a published number and a proof
