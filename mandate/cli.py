@@ -750,6 +750,12 @@ def main(argv=None) -> int:
     p_exec.add_argument("--out", default=None, help="write the intent here (for approval)")
     p_exec.add_argument("rest", nargs=argparse.REMAINDER)
 
+    p_vex = sub.add_parser("vex", help="CycloneDX VEX for this package (empty is honest)")
+    p_vex.add_argument("--statement", action="append", default=None,
+                       help="ID:status[:justification]  e.g. CVE-2026-1:not_affected:code_not_reachable")
+    p_vex.add_argument("--check", action="store_true")
+    p_vex.add_argument("--out", default=None)
+
     p_attack = sub.add_parser("attack", help="run the published attack table against this build")
     p_attack.add_argument("--text", action="store_true", help="table instead of JSON")
     p_attack.add_argument("--out", default=None)
@@ -1888,6 +1894,29 @@ def main(argv=None) -> int:
             res = anchor.verify_anchor(args.ledger, args.token, args.ca)
             _emit(res, None)
             return 0 if res.get("valid") else 4
+
+        if args.cmd == "vex":
+            from . import vex as vex_mod
+            statements = []
+            for raw in args.statement or []:
+                parts = str(raw).split(":")
+                if len(parts) < 2:
+                    _emit({"error": "Usage", "message":
+                           "vex --statement CVE-2026-1:not_affected[:justification]"}, None)
+                    return 2
+                statements.append({"id": parts[0], "status": parts[1],
+                                   "justification": parts[2] if len(parts) > 2 else ""})
+            try:
+                doc = vex_mod.build(statements)
+            except ValueError as exc:
+                _emit({"error": "VexError", "message": str(exc)}, None)
+                return 2
+            if args.check:
+                res = vex_mod.check(doc)
+                _emit(res, None)
+                return 0 if res["ok"] else 4
+            _emit(doc, args.out)
+            return 0
 
         if args.cmd == "attack":
             from . import attack as attack_mod

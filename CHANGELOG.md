@@ -1,4 +1,19 @@
 # Changelog
+## 1.0.20 — 2026-11-28
+
+### Trust surface: VEX, a disclosure policy, and a page that lists what is missing
+- **`mandate vex [--statement CVE-x:not_affected:reason] [--check]`** emits CycloneDX 1.5 VEX. With
+  no advisories the `vulnerabilities` array is **empty**, and the document says in a property that an
+  empty array means "no advisory known", not "no defects". A `not_affected` statement without a
+  justification is refused.
+- **`docs/VULNERABILITY_DISCLOSURE.md`**: intake by mail, acknowledgement within 72 hours, triage
+  within 7 days, fix within 7 days for critical/high and 30 for medium/low, advisory through GitHub
+  Security Advisories, public log entry on release day, safe harbour, out-of-scope list, credit
+  policy. No bounty, no published PGP key yet — stated instead of implied.
+- **`security.txt`** (RFC 9116) at `/.well-known/security.txt` plus `gamai.io/security.html`, a trust
+  page that puts what we have next to what we do not (no SOC 2, no ISO 27001, no pentest, no SLA).
+- 9 tests (`tests/test_trust.py`).
+
 ## 1.0.19 — 2026-11-28
 
 ### `mandate attack`: the published attack table is the test
