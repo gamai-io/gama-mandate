@@ -1,4 +1,19 @@
 # Changelog
+## 1.0.24 — 2026-11-28
+
+### Keep OPA or Cedar; add the evidence it cannot produce
+- **`mandate pdp record --engine opa|cedar|generic --decision d.json --intent i.json`** hashes the
+  engine's own decision document and appends a chain entry binding it to the **same intent commitment
+  the human signed**. It does not evaluate policy; it records who decided what, when, against which
+  commitment.
+- **`mandate pdp verify`** re-derives three things independently: the document still hashes to the
+  recorded digest, the decision still says what was recorded, and the intent still has the recorded
+  commitment. If a ledger is given, the record must be in it — a missing ledger is a problem, not a
+  pass.
+- **No guessing**: an OPA document without `result`, a Cedar document whose decision is not
+  Allow/Deny, or a generic document without `allow`/`deny` is refused with a reason.
+- 12 tests (`tests/test_pdp.py`), including digest stability across key order and a changed decision.
+
 ## 1.0.23 — 2026-11-28
 
 ### Approver identity: acr/amr inside the signed grant

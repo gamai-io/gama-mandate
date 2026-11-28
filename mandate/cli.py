@@ -752,6 +752,16 @@ def main(argv=None) -> int:
     p_exec.add_argument("--out", default=None, help="write the intent here (for approval)")
     p_exec.add_argument("rest", nargs=argparse.REMAINDER)
 
+    p_pdp = sub.add_parser("pdp", help="bind an OPA/Cedar decision to the commitment a human signed")
+    p_pdp.add_argument("action", choices=("record", "verify", "inspect"))
+    p_pdp.add_argument("--engine", default="generic", choices=("opa", "cedar", "generic"))
+    p_pdp.add_argument("--decision", default=None, help="file with the engine's decision document")
+    p_pdp.add_argument("--intent", default=None)
+    p_pdp.add_argument("--record", default=None, help="the record JSON for action=verify")
+    p_pdp.add_argument("--ledger", default="ledger.jsonl")
+    p_pdp.add_argument("--actor", default="pdp")
+    p_pdp.add_argument("--out", default=None)
+
     p_idp = sub.add_parser("idp", help="approver identity from an OIDC id token")
     p_idp.add_argument("--token", required=True)
     p_idp.add_argument("--key", default=None, help="PEM or JWKS to verify the token signature")
@@ -1917,6 +1927,40 @@ def main(argv=None) -> int:
             res = anchor.verify_anchor(args.ledger, args.token, args.ca)
             _emit(res, None)
             return 0 if res.get("valid") else 4
+
+        if args.cmd == "pdp":
+            from . import pdp as pdp_mod
+            if not args.decision:
+                _emit({"error": "Usage", "message": "pdp record|verify --decision d.json --intent i.json"},
+                      None)
+                return 2
+            payload = pathlib.Path(args.decision).read_text(encoding="utf-8")
+            if args.action == "inspect":
+                try:
+                    _emit(pdp_mod.parse(payload, args.engine), None)
+                except pdp_mod.PdpError as exc:
+                    _emit({"error": "PdpError", "message": str(exc)}, None)
+                    return 3
+                return 0
+            if not args.intent:
+                _emit({"error": "Usage", "message": "pdp needs --intent"}, None)
+                return 2
+            intent = _read(args.intent)
+            if args.action == "record":
+                try:
+                    res = pdp_mod.record(intent, payload, args.engine, args.ledger, args.actor)
+                except pdp_mod.PdpError as exc:
+                    _emit({"error": "PdpError", "message": str(exc)}, None)
+                    return 3
+                _emit(res, args.out)
+                return 0
+            if not args.record:
+                _emit({"error": "Usage", "message": "pdp verify needs --record"}, None)
+                return 2
+            record_obj = _read(args.record)
+            res = pdp_mod.verify(record_obj, payload, intent, args.ledger if args.ledger else "")
+            _emit(res, None)
+            return 0 if res["ok"] else 4
 
         if args.cmd == "idp":
             from . import idp as idp_mod
