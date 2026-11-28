@@ -8,7 +8,7 @@ recursive-include docs *.md
 recursive-include skills *.md
 recursive-include examples *.json *.sh *.md
 recursive-include trust *
-recursive-include mandate/data *.json
+recursive-include mandate/data *.json *.js
 prune bench
 prune .github
 global-exclude *.pyc __pycache__ *.sbatch *.env .env* *.log

@@ -130,7 +130,12 @@ def run(directory: str | None = None, keep: bool = False,
         json.dump(bundle_mod.export_bundle(intent, grant, ledger, signers), fh, indent=1)
     js_ok = None
     node = __import__("shutil").which("node")
-    if node:
+    verifier = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data",
+                            "mandate-verify.js")
+    if not os.path.exists(verifier):      # running from a checkout before the package copy
+        verifier = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web",
+                                "mandate-verify.js")
+    if node and os.path.exists(verifier):
         script = (
             "global.crypto = require('node:crypto').webcrypto;"
             "require(%r);"
@@ -138,15 +143,15 @@ def run(directory: str | None = None, keep: bool = False,
             "const b=JSON.parse(fs.readFileSync(%r,'utf8'));"
             "(async()=>{const r=await MandateVerify.verifyBundle(b);"
             "console.log(JSON.stringify({ok:r.ok}));})();"
-            % (os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "web",
-                                            "mandate-verify.js")), bundle_path))
+            % (os.path.abspath(verifier), bundle_path))
         done = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=60)
         try:
             js_ok = bool(json.loads(done.stdout.strip().splitlines()[-1])["ok"])
         except (ValueError, IndexError, KeyError):
             js_ok = False
     step("bundle", file="bundle.json", verified_in_js=js_ok,
-         how="verify.html → Provjeri lokalno")
+         how=("verify.html → Provjeri lokalno" if js_ok is not None
+              else "skipped: no node or verifier in this install"))
 
     from . import attack as attack_mod
     attacks = attack_mod.run()

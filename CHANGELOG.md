@@ -1,4 +1,14 @@
 # Changelog
+## 1.0.22 — 2026-11-28
+
+### Fixed
+- **The wheel's demo failed in CI** (`Install the wheel and run the demo`, exit 1) because
+  `mandate demo` looked for the browser verifier at `../web/mandate-verify.js`, which exists in a
+  checkout but not in an installed wheel. The file now ships as `mandate/data/mandate-verify.js`
+  (and in `package-data`), the demo prefers it, and when neither Node nor the file is present the
+  step is reported as **skipped**, not failed — a missing optional component must not look like a
+  broken chain.
+
 ## 1.0.21 — 2026-11-28
 
 ### The demo is a runnable claim, and the pilot has thresholds
