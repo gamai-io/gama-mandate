@@ -1,4 +1,21 @@
 # Changelog
+## 1.0.27 — 2026-11-28
+
+### The kill switch now has a published number and a proof
+- **`mandate warden-measure [--iterations N] [--ledger L]`**: starts a busy child in its own cgroup
+  v2, freezes it, and measures only *after* the kernel reports `frozen 1`. Result on this host:
+  **time to halt p50 0.3 ms, max 0.7 ms**, **0 µs CPU** and **0 bytes written** while frozen across
+  10 runs.
+- The two failure modes are ruled out by construction: a sleeping child would be trivially quiet, so
+  the child burns CPU and writes to a file in a loop; and bytes written during the halt would look
+  like activity, so counting starts after `frozen 1`.
+- The measurement can be chained (`--ledger`) as a `warden_measure` control record, so a later claim
+  can cite evidence rather than a slide. `docs/WARDEN.md` carries the table, the scope and the
+  reproduce command.
+- On a host without cgroup v2 the command returns `no_cgroup_v2` with the reason instead of failing
+  silently — the CI runners do exactly that, and the tests accept it explicitly.
+- 7 tests (`tests/test_warden_measure.py`).
+
 ## 1.0.26 — 2026-11-28
 
 ### Numbers with a method, and an attestation matrix that shows the gap

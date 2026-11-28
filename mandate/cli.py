@@ -775,6 +775,12 @@ def main(argv=None) -> int:
     p_vex.add_argument("--check", action="store_true")
     p_vex.add_argument("--out", default=None)
 
+    p_wm = sub.add_parser("warden-measure", help="measure the freeze (time to halt, CPU while frozen)")
+    p_wm.add_argument("--iterations", type=int, default=5)
+    p_wm.add_argument("--ledger", default="")
+    p_wm.add_argument("--text", action="store_true")
+    p_wm.add_argument("--out", default=None)
+
     p_perf = sub.add_parser("perf", help="measure the operations a buyer asks about, on this host")
     p_perf.add_argument("--iterations", type=int, default=20)
     p_perf.add_argument("--text", action="store_true")
@@ -2022,6 +2028,17 @@ def main(argv=None) -> int:
                 return 0 if res["ok"] else 4
             _emit(doc, args.out)
             return 0
+
+        if args.cmd == "warden-measure":
+            from . import warden_measure as wm
+            res = wm.measure(args.iterations)
+            if res.get("ok") and args.ledger:
+                res["evidence"] = wm.record(res, args.ledger)
+            if args.text:
+                print(wm.render(res))
+            else:
+                _emit(res, args.out)
+            return 0 if res.get("ok") else 4
 
         if args.cmd == "perf":
             from . import perf as perf_mod
