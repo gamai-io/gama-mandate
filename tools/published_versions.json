@@ -1,7 +1,7 @@
 {
-  "gama-mandate": "1.0.30",
+  "gama-mandate": "1.0.31",
   "gamai-tripwire": "0.8.15",
   "gamai-plugins": "0.2.11",
-  "gamai-guard": "1.0.30",
+  "gamai-guard": "1.0.31",
   "sigil-profile": "0.22.2"
 }

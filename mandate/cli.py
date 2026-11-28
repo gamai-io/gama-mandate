@@ -775,6 +775,12 @@ def main(argv=None) -> int:
     p_vex.add_argument("--check", action="store_true")
     p_vex.add_argument("--out", default=None)
 
+    p_ans = sub.add_parser("answers", help="answer a supplier questionnaire from shipped data")
+    p_ans.add_argument("--online", action="store_true",
+                       help="include the live PyPI attestation matrix")
+    p_ans.add_argument("--format", dest="fmt", default="md", choices=("md", "json"))
+    p_ans.add_argument("--out", default=None)
+
     p_cmp = sub.add_parser("compare", help="diff controls or policy against an older tag")
     p_cmp.add_argument("--kind", default="controls", choices=("controls", "policy"))
     p_cmp.add_argument("--since", default="", help="git tag to read the old file from")
@@ -2039,6 +2045,20 @@ def main(argv=None) -> int:
                 _emit(res, None)
                 return 0 if res["ok"] else 4
             _emit(doc, args.out)
+            return 0
+
+        if args.cmd == "answers":
+            from . import answers as answers_mod
+            res = answers_mod.build(args.online)
+            if args.fmt == "json":
+                _emit(res, args.out)
+                return 0
+            text = answers_mod.render_markdown(res)
+            if args.out:
+                pathlib.Path(args.out).write_text(text, encoding="utf-8")
+                _emit({"ok": True, "out": args.out, "sections": 7}, None)
+            else:
+                print(text, end="")
             return 0
 
         if args.cmd == "compare":
