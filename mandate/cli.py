@@ -105,24 +105,16 @@ def _cmd_init(args) -> int:
 
 
 def _cmd_doctor(args) -> int:
-    import shutil
-    out = {
-        "python": sys.version.split()[0],
-        "ssh_keygen": bool(shutil.which("ssh-keygen")),
-        "policy": args.policy,
-        "signers": args.signers,
-        "signers_present": os.path.exists(args.signers),
-    }
-    try:
-        policy = core.load_policy(args.policy)
-        out["policy_ok"] = True
-        out["effects"] = len(policy["effects"])
-    except (core.MandateError, OSError, ValueError) as exc:
-        out["policy_ok"] = False
-        out["policy_error"] = str(exc)[:160]
-    _emit(out, None)
-    return 0 if (out["ssh_keygen"] and out.get("policy_ok")
-                 and out["signers_present"]) else 1
+    from . import doctor as doctor_mod
+    result = doctor_mod.run(args.policy, args.signers,
+                            getattr(args, "ledger", "ledger.jsonl"),
+                            getattr(args, "anchors", "anchors"),
+                            bool(getattr(args, "online", False)))
+    if getattr(args, "text", False):
+        print(doctor_mod.render(result))
+    else:
+        _emit(result, None)
+    return 0 if result["ok"] else 1
 
 
 def _cmd_log(args) -> int:
@@ -992,6 +984,11 @@ def main(argv=None) -> int:
     p_doctor.add_argument("--policy", default=None)
     p_doctor.add_argument("--signers", default=os.environ.get(
         "MANDATE_SIGNERS", "trust/allowed_signers"))
+    p_doctor.add_argument("--ledger", default="ledger.jsonl")
+    p_doctor.add_argument("--anchors", default="anchors")
+    p_doctor.add_argument("--online", action="store_true",
+                          help="also check the RFC 3161 authority and PyPI attestations")
+    p_doctor.add_argument("--text", action="store_true")
 
     p_revoke = sub.add_parser("revoke")
     p_revoke.add_argument("--pub", required=True)

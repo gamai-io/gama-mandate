@@ -1,4 +1,18 @@
 # Changelog
+## 1.0.33 — 2026-11-28
+
+### `mandate doctor` checks the claims; measurements are published
+- **`mandate doctor [--online] [--text]`** now reports ten checks with a state each: python,
+  `ssh-keygen`, the policy (with its parser's own error when it is invalid), the signers file, **cgroup
+  v2 freeze writability**, the browser verifier and Node, the ledger chain (a broken chain is `fail`),
+  anchor freshness, and — only with `--online` — the RFC 3161 authority and the installed
+  distribution's PEP 740 attestation. Offline runs mark network checks `skipped` **with the reason**;
+  a doctor that prints ticks for untested things is the failure mode this avoids.
+- **`gamai.io/bench.html`** and **`gamai.io/backup.html`** publish `docs/BENCH.md` and
+  `docs/BACKUP.md` verbatim, including the dominant-cost note and the "not encrypted / not WORM" scope;
+  a site test fails if those lines disappear.
+- 10 tests (`tests/test_doctor.py`) + 1 site test.
+
 ## 1.0.32 — 2026-11-28
 
 ### Backup proven by restoring it, and the questionnaire published
