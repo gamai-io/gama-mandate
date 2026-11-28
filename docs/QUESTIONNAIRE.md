@@ -1,4 +1,4 @@
-# Supplier questionnaire answers — gama-mandate 1.0.31
+# Supplier questionnaire answers — gama-mandate 1.0.32
 
 Generated 2026-11-28 from the shipped data (`mandate answers`). Every row names the artefact behind it; the gaps are listed, not implied.
 

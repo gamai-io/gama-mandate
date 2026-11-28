@@ -1,4 +1,20 @@
 # Changelog
+## 1.0.32 — 2026-11-28
+
+### Backup proven by restoring it, and the questionnaire published
+- **`tools/backup_measure.py`** builds a ledger, backs it up, restores it elsewhere and verifies hash
+  by hash. Result on this host: **3 001 entries, 0.026 s backup (113k entries/s), 0.147 s
+  restore + verify (20k entries/s)**, chain valid, bytes identical. `docs/BACKUP.md` carries the
+  table and the limits (not encrypted, `0444` is not WORM).
+- **A real defect was found by writing the measurement**: with `anchors_dir=None`, every archive
+  member was stored under `anchors/` because `path.startswith(anchors_dir or "")` is true for
+  everything, so a restore did not find the ledger at the root. Fixed, and both layouts are tested.
+- `tarfile.extractall` now uses `filter="data"`, which refuses absolute paths, links and devices —
+  the same guard the code already applied by hand, enforced by the library as well.
+- **`gamai.io/questionnaire.html`** publishes the generated answers from `docs/QUESTIONNAIRE.md`,
+  including the external gaps; a site test fails if the page loses them.
+- 7 tests (`tests/test_backup_measure.py`) + 1 site test.
+
 ## 1.0.31 — 2026-11-28
 
 ### The supplier questionnaire, generated from the shipped data

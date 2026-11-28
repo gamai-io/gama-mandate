@@ -418,8 +418,12 @@ def backup(ledger_path: str, out_dir: str, anchors_dir: str | None = "anchors") 
                     if os.path.isfile(os.path.join(anchors_dir, f))]
     with tarfile.open(archive, "w:gz") as tf:
         for path in members:
-            tf.add(path, arcname=os.path.basename(path) if not path.startswith(anchors_dir or "")
-                   else os.path.join("anchors", os.path.basename(path)))
+            # keep anchors in their own folder, but only when they really came from there;
+            # `path.startswith(None or "")` made every member look like an anchor
+            in_anchors = bool(anchors_dir) and os.path.abspath(path).startswith(
+                os.path.abspath(anchors_dir) + os.sep)
+            tf.add(path, arcname=os.path.join("anchors", os.path.basename(path)) if in_anchors
+                   else os.path.basename(path))
     manifest = {
         "created_at": int(time.time()),
         "ledger": os.path.basename(ledger_path),
@@ -452,7 +456,10 @@ def restore(archive_path: str, out_dir: str) -> dict:
                 raise MandateError("archive member is a link or device: %r"
                                    % member.name)
             members.append(member)
-        tf.extractall(out_dir, members=members)
+        try:
+            tf.extractall(out_dir, members=members, filter="data")
+        except TypeError:          # Python < 3.12 has no filter argument
+            tf.extractall(out_dir, members=members)
     problems = []
     for name, want in (manifest.get("members") or {}).items():
         found = None
