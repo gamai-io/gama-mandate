@@ -1,4 +1,4 @@
-# Supplier questionnaire answers — gama-mandate 1.0.32
+# Supplier questionnaire answers — gama-mandate 1.0.33
 
 Generated 2026-11-28 from the shipped data (`mandate answers`). Every row names the artefact behind it; the gaps are listed, not implied.
 
@@ -30,7 +30,18 @@ Generated 2026-11-28 from the shipped data (`mandate answers`). Every row names 
 
 ## Supply chain
 
-Not checked in this run: offline: run `mandate answers --online` to include the PyPI attestation matrix
+| package | latest | attestation | files |
+|---|---|---|---|
+| `gama-mandate` | 1.0.33 | **ok** | 2/2 |
+| `sigil-profile` | 0.22.6 | **ok** | 2/2 |
+| `gamai-plugins` | 0.2.13 | **ok** | 2/2 |
+| `gamai-tripwire` | 0.8.16 | **ok** | 2/2 |
+| `gamai-guard` | 1.0.7 | **ok** | 2/2 |
+| `gama-l` | 2.0.7 | **ok** | 1/1 |
+| `proofgate-runtime` | 0.2.1 | **ok** | 2/2 |
+| `gamai-trust` | 0.3.7 | **ok** | 2/2 |
+
+only versions published by CI with OIDC carry PEP 740 attestations; earlier hand-uploaded versions cannot be repaired because PyPI is immutable
 
 ## Subprocessors
 

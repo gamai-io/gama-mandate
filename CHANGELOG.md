@@ -1,4 +1,21 @@
 # Changelog
+## 1.0.34 — 2026-11-28
+
+### Trusted publishing for all eight packages: 8/8 attested
+- Added a GitHub trusted publisher on PyPI for the six projects that lacked one (`sigil-profile`,
+  `gamai-plugins`, `gamai-guard`, `gamai-trust`, `proofgate-runtime`, `gama-l`): owner `gamai-io`,
+  workflow `release.yml`, no environment. Verified on each project's Publishing page.
+- Added `release.yml` (OIDC + `attestations: true`) to the five repositories that had no release
+  workflow, and switched `gama-lang` from a token-gated twine upload to the same action — on a tag,
+  because OIDC needs no secret there is nothing to protect behind a manual flag.
+- Cut one release per project through CI: `sigil-profile 0.22.6`, `gamai-plugins 0.2.13`,
+  `gamai-guard 1.0.7`, `gamai-trust 0.3.7`, `proofgate-runtime 0.2.1`, `gama-l 2.0.7`.
+- **`mandate provenance --all` now reports 8/8 fully attested** and exits 0; `docs/SUPPLY_CHAIN.md`
+  and `docs/QUESTIONNAIRE.md` were regenerated from the live matrix.
+- Three failures on the way are recorded rather than hidden: sigil's tests needed the project
+  installed (`httpx`), its `__version__` was stale, and `gama-lang`'s action rejected a
+  `RELEASE.json` sitting next to the wheel — each fixed by the workflow, then re-released.
+
 ## 1.0.33 — 2026-11-28
 
 ### `mandate doctor` checks the claims; measurements are published

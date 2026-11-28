@@ -5,31 +5,31 @@ repository in CI and can be checked at `pypi.org/integrity/...`.
 
 | package | latest | attestation | files attested |
 |---|---|---|---|
-| `gama-mandate` | 1.0.25 | **ok** | 2/2 |
-| `sigil-profile` | 0.22.4 | **none** | 0/2 |
-| `gamai-plugins` | 0.2.12 | **none** | 0/2 |
+| `gama-mandate` | 1.0.33 | **ok** | 2/2 |
+| `sigil-profile` | 0.22.6 | **ok** | 2/2 |
+| `gamai-plugins` | 0.2.13 | **ok** | 2/2 |
 | `gamai-tripwire` | 0.8.16 | **ok** | 2/2 |
-| `gamai-guard` | 1.0.5 | **none** | 0/2 |
-| `gama-l` | 2.0.3 | **none** | 0/2 |
-| `proofgate-runtime` | 0.2.0 | **none** | 0/2 |
-| `gamai-trust` | 0.3.5 | **none** | 0/2 |
+| `gamai-guard` | 1.0.7 | **ok** | 2/2 |
+| `gama-l` | 2.0.7 | **ok** | 1/1 |
+| `proofgate-runtime` | 0.2.1 | **ok** | 2/2 |
+| `gamai-trust` | 0.3.7 | **ok** | 2/2 |
 
-2/8 packages fully attested.
+8/8 packages fully attested.
 
-## Why the rest are not
+## How it was fixed (28 Nov 2026)
 
-PEP 740 attestations come from trusted publishing: a CI job builds the artefact and PyPI
-records which repository and workflow produced it. Versions uploaded by hand with an API
-token have no attestation, and PyPI is immutable, so an old version cannot be repaired —
-only superseded by a CI-published one.
-
-The next release of each package must be cut by CI. That needs the trusted publisher
-configured for each project on PyPI, which is a web action behind the account's 2FA and is
-therefore listed as an open item rather than quietly claimed.
+All eight projects now have a **GitHub trusted publisher** on PyPI (owner `gamai-io`, repo,
+workflow `release.yml`, no environment) and a `release.yml` that publishes with
+`pypa/gh-action-pypi-publish` + `attestations: true` — no API token in the path.
+Versions published before that carry no attestation; PyPI is immutable, so they can only be
+superseded, which is what the table above shows.
 
 ## What you can check today
 
 ```bash
 mandate provenance --all --text
-mandate provenance --version 1.0.25
+mandate provenance --version <v> --project <p>
 ```
+
+`mandate provenance` exits 4 while any package is unattested; it exits 0 when all are, which
+is the current state.
