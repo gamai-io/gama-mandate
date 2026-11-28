@@ -1,4 +1,20 @@
 # Changelog
+## 1.0.21 — 2026-11-28
+
+### The demo is a runnable claim, and the pilot has thresholds
+- **`mandate demo --transcript docs/DEMO.md`** now covers the salted commitment, the export bundle
+  verified by the **independent JavaScript verifier**, and the published attack table. The
+  transcript contains the refusals (replay, changed amount), not only the success path.
+- **`tools/demo_check.py`** re-runs the same flow and exits non-zero if any step stops holding; the
+  release workflow runs it before building, so `docs/DEMO.md` cannot drift from the code.
+- Fixed a real defect found while writing the checker: `transcript()` popped `step` from the run's
+  own rows, so producing a transcript corrupted the result it was describing.
+- **`docs/PILOT.md`**: a 10-day pilot the bank runs — baseline (regenerate and compare, check the
+  public log), one real effect (100% with verifiable receipts), three attempts to break it (all
+  refused), and an audit that verifies with no access to our machines. Thresholds are numbers, and
+  the document says the pilot can fail.
+- 8 tests (`tests/test_demo.py`).
+
 ## 1.0.20 — 2026-11-28
 
 ### Trust surface: VEX, a disclosure policy, and a page that lists what is missing

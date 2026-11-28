@@ -930,6 +930,7 @@ def main(argv=None) -> int:
     p_demo = sub.add_parser("demo")
     p_demo.add_argument("--dir", default=None, help="use this directory instead of a temp one")
     p_demo.add_argument("--keep", action="store_true", help="keep the temp directory")
+    p_demo.add_argument("--transcript", default="", help="write a Markdown transcript here")
 
     sub.add_parser("version")
 
@@ -2473,7 +2474,8 @@ def main(argv=None) -> int:
             return 0
 
         if args.cmd == "demo":
-            res = demo.run(args.dir, keep=args.keep)
+            res = demo.run(args.dir, keep=args.keep,
+                           transcript_path=getattr(args, "transcript", "") or "")
             _emit(res, None)
             return 0 if res["ok"] else 1
 

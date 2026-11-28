@@ -38,6 +38,9 @@ jobs:
         run: python3 tools/claims.py --check --strict
       - name: Tests
         run: python -m unittest discover -s tests -p 'test_*.py'
+      - name: Demo transcript still holds
+        run: python3 tools/demo_check.py
+
       - name: Build (reproducible)
         run: |
           export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
