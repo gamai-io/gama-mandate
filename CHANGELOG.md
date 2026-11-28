@@ -1,4 +1,20 @@
 # Changelog
+## 1.0.36 — 2026-11-28
+
+### Pre-flight risk tier, ported from the one useful part of `risk-calib`
+- **`mandate preflight --text "…"`** classifies a task before the model sees it: `T0` nothing, `T1`
+  hard-destructive shapes, `T2` destructive/privileged intent, `blocked` (risk ≥ 0.85). Every score
+  traces to **named hits** (`t1`, `t2`, `high`) and a domain, so an auditor can see why.
+- **`mandate exec --preflight`** turns `blocked` into a refusal (`PreflightBlocked`, exit 3) and
+  nothing runs. Without the flag the tier is advisory — a keyword model that silently blocks is worse
+  than a policy that names its rule.
+- Bosnian inflection needed a stem match (`ponuda` → `ponudu`): without it the classifier said "opste"
+  for a quotation task.
+- Ported from `risk-calib`'s model (weights `1/(1+0.15i)`, confidence `0.6·best + 0.4·gap + 0.2`,
+  sensitive-domain bonus, T1 0.9 / T2 0.7 floors) — not its six language ports, which were the same
+  regex five more times.
+- 9 tests (`tests/test_preflight.py`).
+
 ## 1.0.35 — 2026-11-28
 
 ### The rest of the open items closed, and one stale claim corrected

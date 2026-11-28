@@ -741,6 +741,8 @@ def main(argv=None) -> int:
     p_exec.add_argument("--ledger", default="ledger.jsonl")
     p_exec.add_argument("--timeout", type=int, default=0)
     p_exec.add_argument("--check", action="store_true", help="print the intent, run nothing")
+    p_exec.add_argument("--preflight", action="store_true",
+                        help="refuse a command whose text preflight tiers as blocked")
     p_exec.add_argument("--out", default=None, help="write the intent here (for approval)")
     p_exec.add_argument("rest", nargs=argparse.REMAINDER)
 
@@ -790,6 +792,11 @@ def main(argv=None) -> int:
     p_wm.add_argument("--ledger", default="")
     p_wm.add_argument("--text", action="store_true")
     p_wm.add_argument("--out", default=None)
+
+    p_pf = sub.add_parser("preflight", help="classify a task text before the model sees it")
+    p_pf.add_argument("--text", default=None)
+    p_pf.add_argument("--file", default=None)
+    p_pf.add_argument("--out", default=None)
 
     p_perf = sub.add_parser("perf", help="measure the operations a buyer asks about, on this host")
     p_perf.add_argument("--iterations", type=int, default=20)
@@ -2096,6 +2103,19 @@ def main(argv=None) -> int:
                 _emit(res, args.out)
             return 0 if res.get("ok") else 4
 
+        if args.cmd == "preflight":
+            from . import preflight as pf_mod
+            text = args.text
+            if args.file:
+                text = pathlib.Path(args.file).read_text(encoding="utf-8")
+            if not text:
+                _emit({"error": "Usage", "message": "preflight --text \"...\" | --file tasks.txt"},
+                      None)
+                return 2
+            res = pf_mod.classify(text)
+            _emit(res, args.out)
+            return 0
+
         if args.cmd == "perf":
             from . import perf as perf_mod
             res = perf_mod.run(args.iterations)
@@ -2144,6 +2164,16 @@ def main(argv=None) -> int:
                 _emit({"error": "Usage", "message": "mandate exec [--intent I --grant G] -- cmd ..."},
                       None)
                 return 2
+            if getattr(args, "preflight", False):
+                from . import preflight as pf_mod
+                verdict = pf_mod.classify(" ".join(argv))
+                if verdict["blocked"]:
+                    _emit({"error": "PreflightBlocked",
+                           "message": "preflight tier %s (risk %.2f): %s"
+                                      % (verdict["tier"], verdict["risk"],
+                                         pf_mod.describe(verdict)),
+                           "intent_argv": argv}, None)
+                    return 3
             try:
                 intent = _read(args.intent) if args.intent \
                     else exec_mod.build_intent(argv, args.agent, args.approver, args.session)
