@@ -1,4 +1,18 @@
 # Changelog
+## 1.0.26 — 2026-11-28
+
+### Numbers with a method, and an attestation matrix that shows the gap
+- **`mandate perf [--iterations N]`** measures the five operations a buyer asks about (`jcs`,
+  `grant_verify`, `chain_append`, `chain_verify`, `receipt_verify`) and records the machine, the
+  Python version and the dominant cost. Published as `docs/BENCH.md`: 15.7k jcs/s, 148 chain
+  appends/s, 64 full receipt verifications/s on this host — with the note that the Ed25519 rows are
+  dominated by `ssh-keygen` process startup, because the library has zero runtime dependencies.
+- **`mandate provenance --all`** prints one row per published package: latest version and how many
+  files carry a PEP 740 attestation. **2/8 today** (gama-mandate, gamai-tripwire); the other six were
+  uploaded by hand before trusted publishing and cannot be repaired, because PyPI is immutable. The
+  command exits 4 while the gap exists, and `docs/SUPPLY_CHAIN.md` says what closes it.
+- 6 tests (`tests/test_perf.py`), including that the matrix reports unattested packages as rows.
+
 ## 1.0.25 — 2026-11-28
 
 ### MCP firewall as a drop-in gateway, with verdicts in the chain

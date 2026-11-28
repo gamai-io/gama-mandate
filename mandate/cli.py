@@ -775,6 +775,11 @@ def main(argv=None) -> int:
     p_vex.add_argument("--check", action="store_true")
     p_vex.add_argument("--out", default=None)
 
+    p_perf = sub.add_parser("perf", help="measure the operations a buyer asks about, on this host")
+    p_perf.add_argument("--iterations", type=int, default=20)
+    p_perf.add_argument("--text", action="store_true")
+    p_perf.add_argument("--out", default=None)
+
     p_attack = sub.add_parser("attack", help="run the published attack table against this build")
     p_attack.add_argument("--text", action="store_true", help="table instead of JSON")
     p_attack.add_argument("--out", default=None)
@@ -836,6 +841,9 @@ def main(argv=None) -> int:
     p_prov.add_argument("--version", default=None, help="defaults to the installed version")
     p_prov.add_argument("--project", default="gama-mandate")
     p_prov.add_argument("--text", action="store_true", help="human summary instead of JSON")
+    p_prov.add_argument("--out", default=None)
+    p_prov.add_argument("--all", action="store_true",
+                        help="one row per published package (latest version)")
 
     p_wv = sub.add_parser("worm-verify", help="verify an exported evidence pack offline")
     p_wv.add_argument("--dir", required=True)
@@ -2015,6 +2023,15 @@ def main(argv=None) -> int:
             _emit(doc, args.out)
             return 0
 
+        if args.cmd == "perf":
+            from . import perf as perf_mod
+            res = perf_mod.run(args.iterations)
+            if args.text:
+                print(perf_mod.render(res))
+            else:
+                _emit(res, args.out)
+            return 0
+
         if args.cmd == "attack":
             from . import attack as attack_mod
             res = attack_mod.run()
@@ -2222,6 +2239,18 @@ def main(argv=None) -> int:
 
         if args.cmd == "provenance":
             from . import provenance as prov
+            if getattr(args, "all", False):
+                matrix = prov.all_packages()
+                if args.text:
+                    for row in matrix["rows"]:
+                        print("%-18s %-10s %-10s %s/%s" % (
+                            row["project"], row.get("version") or "-", row.get("code"),
+                            row.get("attested", "-"), row.get("files", "-")))
+                    print("\n%d/%d fully attested. %s" % (matrix["fully_attested"],
+                                                          matrix["packages"], matrix["note"]))
+                else:
+                    _emit(matrix, args.out)
+                return 0 if matrix["fully_attested"] == matrix["packages"] else 4
             version = args.version or __import__("mandate").__version__
             res = prov.check(version, args.project)
             if args.text:

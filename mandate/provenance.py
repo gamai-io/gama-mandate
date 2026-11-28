@@ -44,6 +44,40 @@ def _publishers(payload: bytes) -> list[dict]:
     return out
 
 
+PACKAGES = ["gama-mandate", "sigil-profile", "gamai-plugins", "gamai-tripwire",
+            "gamai-guard", "gama-l", "proofgate-runtime", "gamai-trust"]
+
+
+def latest(project: str, timeout: int = 15) -> str:
+    """The version PyPI currently serves for `pip install`; '' when unknown."""
+    status, raw = _fetch("%s/pypi/%s/json" % (API, project), timeout)
+    if status != 200:
+        return ""
+    try:
+        return str((json.loads(raw.decode("utf-8")) or {}).get("info", {}).get("version") or "")
+    except (ValueError, UnicodeDecodeError):
+        return ""
+
+
+def all_packages(timeout: int = 15) -> dict:
+    """One row per published package: latest version, attested files, missing files."""
+    rows = []
+    for project in PACKAGES:
+        version = latest(project, timeout)
+        if not version:
+            rows.append({"project": project, "version": "", "code": "unreachable"})
+            continue
+        result = check(version, project, timeout)
+        rows.append({"project": project, "version": version, "code": result.get("code"),
+                     "attested": result.get("attested", 0),
+                     "files": result.get("files_total", 0)})
+    attested = [row for row in rows if row.get("code") == "ok"]
+    return {"format": "mandate-provenance-matrix/1", "rows": rows,
+            "fully_attested": len(attested), "packages": len(rows),
+            "note": ("only versions published by CI with OIDC carry PEP 740 attestations; earlier "
+                     "hand-uploaded versions cannot be repaired because PyPI is immutable")}
+
+
 def check(version: str, project: str = PROJECT, timeout: int = 15) -> dict:
     """Per-file attestation status for one version, as PyPI reports it."""
     status, raw = _fetch("%s/pypi/%s/%s/json" % (API, project, version), timeout)
