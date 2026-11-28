@@ -775,6 +775,11 @@ def main(argv=None) -> int:
     p_vex.add_argument("--check", action="store_true")
     p_vex.add_argument("--out", default=None)
 
+    p_wv = sub.add_parser("warden-verify", help="verify a halt record offline (signature, claim, chain)")
+    p_wv.add_argument("--record", required=True)
+    p_wv.add_argument("--ledger", default="")
+    p_wv.add_argument("--out", default=None)
+
     p_wm = sub.add_parser("warden-measure", help="measure the freeze (time to halt, CPU while frozen)")
     p_wm.add_argument("--iterations", type=int, default=5)
     p_wm.add_argument("--ledger", default="")
@@ -2028,6 +2033,14 @@ def main(argv=None) -> int:
                 return 0 if res["ok"] else 4
             _emit(doc, args.out)
             return 0
+
+        if args.cmd == "warden-verify":
+            from . import warden as warden_mod
+            record = _read(args.record)
+            res = warden_mod.verify_evidence(record, getattr(args, "signers", "") or "",
+                                             args.ledger or "")
+            _emit(res, args.out)
+            return 0 if res["ok"] else 4
 
         if args.cmd == "warden-measure":
             from . import warden_measure as wm

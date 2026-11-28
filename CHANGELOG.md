@@ -1,4 +1,20 @@
 # Changelog
+## 1.0.29 — 2026-11-28
+
+### Halt records are signed and verifiable; the scenario is published
+- **`warden.stop/resume --sign-key`** sign the evidence (JCS body, Ed25519) in addition to the hash
+  chain, and **`mandate warden-verify --record r.json [--ledger l]`** checks three things offline:
+  the signature, the claim the record makes (`verified: true`, `action: halt|resume`), and whether
+  the record is in the chain. An unsigned record is reported as `signed: false` rather than implied
+  to be signed, and a missing ledger is a problem, not a pass.
+- **`gamai.io/scenario.html`** publishes the end-to-end transcript straight from
+  `docs/SCENARIO.md`, so the twelve layers can be read without cloning the repo; a site test fails
+  if the page stops carrying the generated steps.
+- A flaky test was found and fixed while writing this: tampering `time_to_halt_ms` to a constant
+  `0.1` is a no-op when the halt really takes 0.1 ms, so the signature still verified. The test now
+  adds a delta; five consecutive full runs are green.
+- 6 tests (`tests/test_warden_verify.py`) + 1 site test.
+
 ## 1.0.28 — 2026-11-28
 
 ### One scenario through every layer, and the kit result as a document

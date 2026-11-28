@@ -64,7 +64,8 @@ def _now_ms() -> float:
 
 def stop(target: int, method: str = "freeze", by_pgid: bool = False,
          timeout_ms: int = 3000, ledger_path: str | None = None,
-         reason: str = "", actor: str = "ops") -> dict:
+         reason: str = "", actor: str = "ops",
+         sign_key: str | None = None, signer: str = "ops") -> dict:
     """Stop a pid or process group and wait until the stop is observable."""
     pids = pids_in_pgid(target) if by_pgid else [target]
     pids = [pid for pid in pids if _stat(pid) is not None]
@@ -106,6 +107,8 @@ def stop(target: int, method: str = "freeze", by_pgid: bool = False,
         "actor": actor,
         "ts": time.time(),
     }
+    if sign_key:
+        evidence.update(sign_evidence(evidence, sign_key, signer))
     entry = None
     if ledger_path:
         entry = append_receipt(ledger_path, {"v": 1, "type": "control", **evidence})
@@ -115,7 +118,8 @@ def stop(target: int, method: str = "freeze", by_pgid: bool = False,
 
 
 def resume(target: int, by_pgid: bool = False, ledger_path: str | None = None,
-           reason: str = "", actor: str = "ops") -> dict:
+           reason: str = "", actor: str = "ops",
+           sign_key: str | None = None, signer: str = "ops") -> dict:
     pids = pids_in_pgid(target) if by_pgid else [target]
     if not pids:
         raise ValueError("no processes to resume")
@@ -139,6 +143,8 @@ def resume(target: int, by_pgid: bool = False, ledger_path: str | None = None,
         "actor": actor,
         "ts": time.time(),
     }
+    if sign_key:
+        evidence.update(sign_evidence(evidence, sign_key, signer))
     entry = None
     if ledger_path:
         entry = append_receipt(ledger_path, {"v": 1, "type": "control", **evidence})
@@ -298,14 +304,48 @@ def sign_evidence(evidence: dict, key_path: str, signer: str) -> dict:
     return {"signer": signer, "signature": signature, "signed": True}
 
 
-def verify_evidence(evidence: dict, signers_path: str) -> dict:
+def verify_evidence(evidence: dict, signers_path: str = "",
+                    ledger_path: str = "") -> dict:
+    """Check a halt/resume record: signature, the claim it makes, and (optionally) its place in a chain.
+
+    A record without a signature is not a failure of the chain — the chain already covers the bytes —
+    but it is reported as `signed: false`, because "signed stop evidence" must not be implied.
+    """
+    import os as _os
+
+    from . import core as _core
     from . import sign
     from .jcs import canonicalize
-    body = _signable(evidence)
-    ok = sign.verify(canonicalize(body), evidence.get("signer") or "",
-                     evidence.get("signature") or "", signers_path,
-                     sign.DEFAULT_NAMESPACE)
-    return {"valid": bool(ok), "signer": evidence.get("signer")}
+    problems = []
+    signed = bool(evidence.get("signature"))
+    valid = None
+    if signed:
+        body = _signable(evidence)
+        valid = bool(sign.verify(canonicalize(body), evidence.get("signer") or "",
+                                 evidence.get("signature") or "", signers_path,
+                                 sign.DEFAULT_NAMESPACE))
+        if not valid:
+            problems.append("signature does not verify")
+    if evidence.get("action") not in ("halt", "resume"):
+        problems.append("not a halt/resume record")
+    if evidence.get("action") == "halt" and evidence.get("verified") is not True:
+        problems.append("the stop was not observed (verified is false)")
+    in_chain = None
+    if ledger_path:
+        wanted = evidence.get("ledger_head") or evidence.get("entry")
+        if not _os.path.exists(ledger_path):
+            problems.append("ledger not found: %s" % ledger_path)
+        elif not wanted:
+            problems.append("record has no entry hash to look up")
+        else:
+            in_chain = any(e.get("hash") == wanted for e in _core.read_ledger(ledger_path))
+            if not in_chain:
+                problems.append("record is not in the ledger")
+    return {"ok": not problems, "valid": bool(not problems),
+            "signed": signed, "signature_valid": valid,
+            "action": evidence.get("action"), "method": evidence.get("method"),
+            "in_chain": in_chain, "problems": problems,
+            "signer": evidence.get("signer")}
 
 
 # --- Firecracker microVM pause (needs a KVM host; code is host-agnostic) ------
