@@ -1096,6 +1096,17 @@ def main(argv=None) -> int:
     p_mv.add_argument("--lock", required=True)
     p_mv.add_argument("--cmd", dest="mcp_server_cmd", required=True)
     _add_sandbox_args(p_mv)
+    p_gw = mcp_sub.add_parser("gateway")
+    p_gw.add_argument("--cmd", dest="mcp_server_cmd", required=True)
+    p_gw.add_argument("--ledger", dest="gw_ledger", default="gateway.jsonl")
+    p_gw.add_argument("--http", type=int, default=0, help="listen on this port instead of stdio")
+    p_gw.add_argument("--host", default="127.0.0.1")
+    p_gw.add_argument("--allow", action="append", default=None)
+    p_gw.add_argument("--deny", action="append", default=None)
+    p_gw.add_argument("--audience", default="")
+    p_gw.add_argument("--no-scan", dest="no_scan", action="store_true")
+    _add_sandbox_args(p_gw)
+
     p_mp = mcp_sub.add_parser("proxy")
     p_mp.add_argument("--lock", required=True)
     p_mp.add_argument("--cmd", dest="mcp_server_cmd", required=True)
@@ -2331,6 +2342,30 @@ def main(argv=None) -> int:
             return _cmd_export(args)
 
         if args.cmd == "mcp":
+            if getattr(args, "mcp_cmd", "") == "gateway":
+                from . import mcp_gateway as gw_mod
+                allow = list(args.allow or [])
+                deny = list(args.deny or [])
+                pol_allow, pol_deny = gw_mod.allow_from_policy(
+                    core.load_policy(getattr(args, "policy", None)))
+                gw = gw_mod.Gateway(args.mcp_server_cmd, args.gw_ledger,
+                                    allow=allow or pol_allow, deny=deny or pol_deny,
+                                    audience=args.audience,
+                                    scan_responses=not args.no_scan)
+                try:
+                    if args.http:
+                        server = gw.serve_http(args.http, args.host)
+                        _emit({"gateway": "http", "host": args.host, "port": args.http,
+                               "ledger": args.gw_ledger, "post": "/mcp"}, None)
+                        try:
+                            while True:
+                                time.sleep(3600)
+                        except KeyboardInterrupt:
+                            server.shutdown()
+                        return 0
+                    return gw.relay()
+                finally:
+                    gw.close()
             return _cmd_mcp(args)
         if args.cmd == "bench":
             from . import benchmark as mbench

@@ -1,4 +1,18 @@
 # Changelog
+## 1.0.25 — 2026-11-28
+
+### MCP firewall as a drop-in gateway, with verdicts in the chain
+- **`mandate mcp gateway --cmd "server" [--http 8787] [--allow/--deny tool] [--ledger]`**: one stdio
+  relay or one HTTP JSON-RPC endpoint in front of any MCP server. No signed lock required to start —
+  that is what makes it drop-in; the signed `mcp proxy` remains for a frozen tool list.
+- **Every `tools/call` writes a verdict record into the hash chain**: tool, decision, findings from
+  both directions, response SHA-256 and size, taint flag. A blocked response is `-32005` with the
+  finding names; a tool outside the allow list is `-32003` and never reaches the server.
+- Deny list wins over allow list; an empty allow list means "all tools, all scanned". Tool lists can
+  come from policy (`mcp_tools: {allow, deny}`) or from the command line.
+- 8 tests (`tests/test_mcp_gateway.py`): clean allow, injected block, outbound secret, denied tool,
+  allow-list, `tools/list` not treated as a verdict, and the HTTP endpoint.
+
 ## 1.0.24 — 2026-11-28
 
 ### Keep OPA or Cedar; add the evidence it cannot produce
