@@ -1,0 +1,12 @@
+{
+ "kalk": "46-26",
+ "datum": "2026-11-24",
+ "faktura": "4471",
+ "datfakture": "2026-11-22",
+ "konto": "4320001",
+ "dobavljac": "PRIMJER DOBAVLJAČ d.o.o.",
+ "neto": 1000.0,
+ "pdv": 170.0,
+ "valuta": "KM",
+ "neto_valuta": 1000.0
+}
