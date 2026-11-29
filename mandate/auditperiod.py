@@ -18,17 +18,21 @@ that is the coverage question, and the pack states the coverage class it can and
 """
 from __future__ import annotations
 
+import calendar
 import hashlib
 import json
 import pathlib
 import time
 
 from . import __version__, controls, core, sign, tlog
+from .strictjson import load_strict
 
 FORMAT = "mandate-audit-period/1"
-# The namespace is the one every mandate signers file already carries ("mandate"). Domain separation
-# comes from the payload: it starts with this format string, so a pack signature cannot be mistaken for
-# a receipt, a grant or an export bundle.
+# The namespace is the one every mandate signers file already carries ("mandate"). Separation between
+# document types comes from the payload, whose first field is this format string, and from the fact that
+# the verifier recomputes that payload itself. The verifier must therefore never take the namespace from
+# the artifact: a pack that names "mandate-export" would otherwise be checked against a different key set
+# and a different document type. An audit found exactly that, hence this constant.
 NAMESPACE = sign.DEFAULT_NAMESPACE
 
 
@@ -55,12 +59,14 @@ def parse_time(value: str) -> int:
         for suffix in ("Z", "+00:00"):
             if text.endswith(suffix):
                 text = text[: -len(suffix)]
+        # UTC, and independent of the host's TZ: time.mktime - time.timezone is wrong across DST and
+        # changes the answer on a machine set to Europe/Berlin (an audit caught this).
         if len(text) == 10:
-            return int(time.mktime(time.strptime(text, "%Y-%m-%d")) - time.timezone)
+            return int(calendar.timegm(time.strptime(text, "%Y-%m-%d")))
         if len(text) == 16:
-            return int(time.mktime(time.strptime(text, "%Y-%m-%dT%H:%M")) - time.timezone)
+            return int(calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M")))
         if len(text) >= 19:
-            return int(time.mktime(time.strptime(text[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone)
+            return int(calendar.timegm(time.strptime(text[:19], "%Y-%m-%dT%H:%M:%S")))
     except ValueError as exc:
         raise PeriodError("unreadable date: %s" % text[:40]) from exc
     raise PeriodError("unreadable date: %s" % text[:40])
@@ -75,6 +81,17 @@ def _bounds(start: str, until: str) -> tuple[int, int, str, str]:
     if last < first:
         raise PeriodError("until is before from")
     return first, last, str(start), str(until)
+
+
+def _safe_path(root: pathlib.Path, name: str) -> pathlib.Path:
+    """A file name from the pack is untrusted: it must stay inside the pack directory."""
+    if not name or name.startswith(("/", "\\")) or ".." in pathlib.PurePosixPath(name).parts:
+        raise PeriodError("unsafe file name in pack: %r" % name)
+    root = root.resolve()
+    path = (root / name).resolve()
+    if path != root and root not in path.parents:
+        raise PeriodError("file escapes the pack directory: %r" % name)
+    return path
 
 
 def _entry_hash(entry: dict) -> str:
@@ -99,6 +116,11 @@ def build(ledger_path: str, start: str, until: str, key_path: str, out_dir: str,
             entries.append(entry)
             lines.append(json.dumps(entry, sort_keys=True, separators=(",", ":"),
                                     ensure_ascii=False))
+    skipped_no_ts = 0
+    for entry in core.read_ledger(ledger_path):
+        body = entry.get("body") or {}
+        if not isinstance(body.get("ts"), (int, float)):
+            skipped_no_ts += 1
     if not entries:
         raise PeriodError("no ledger entries between %s and %s" % (from_text, until_text))
 
@@ -112,7 +134,10 @@ def build(ledger_path: str, start: str, until: str, key_path: str, out_dir: str,
             raise PeriodError("entry %d does not match its own hash" % index)
         previous = str(entry.get("hash"))
 
-    leaves = [tlog.leaf_hash(bytes.fromhex(_entry_hash(entry))) for entry in entries]
+    try:
+        leaves = [tlog.leaf_hash(bytes.fromhex(_entry_hash(entry))) for entry in entries]
+    except ValueError as exc:
+        raise PeriodError("an entry hash is not hexadecimal") from exc
     root = tlog.merkle_root(leaves).hex()
 
     matrix = controls.load()
@@ -123,7 +148,7 @@ def build(ledger_path: str, start: str, until: str, key_path: str, out_dir: str,
                   "not_claimed": matrix.get("not_claimed", [])}
     controls_bytes = json.dumps(matrix, indent=1, sort_keys=True, ensure_ascii=False).encode("utf-8")
 
-    counts = {"entries": len(entries)}
+    counts = {"entries": len(entries), "lines_without_timestamp": skipped_no_ts}
     for field in ("type", "decision", "coverage"):
         tally: dict[str, int] = {}
         for entry in entries:
@@ -158,6 +183,11 @@ def build(ledger_path: str, start: str, until: str, key_path: str, out_dir: str,
 
     files = {name: _sha_file(out / name)
              for name in ("ledger.jsonl", "controls.json", "report.md")}
+    manifest = "".join("%s  %s\n" % (files[name], name) for name in sorted(files))
+    (out / "MANIFEST.sha256").write_text(manifest, encoding="utf-8")
+    # the manifest is what an auditor with sha256sum reads first; signing it as well is the difference
+    # between a convenience file and a document that cannot be swapped
+    files["MANIFEST.sha256"] = _sha_file(out / "MANIFEST.sha256")
     payload = core.jcs({
         "format": pack["format"], "period": pack["period"], "counts": pack["counts"],
         "chain": pack["chain"], "entries_root": pack["entries_root"],
@@ -170,8 +200,6 @@ def build(ledger_path: str, start: str, until: str, key_path: str, out_dir: str,
     }
     (out / "pack.json").write_text(json.dumps(pack, indent=1, sort_keys=True,
                                               ensure_ascii=False) + "\n", encoding="utf-8")
-    (out / "MANIFEST.sha256").write_text(
-        "".join("%s  %s\n" % (files[name], name) for name in sorted(files)), encoding="utf-8")
     return {"ok": True, "out": str(out), "entries": len(entries), "entries_root": root,
             "head_before": pack["chain"]["head_before"], "head_after": pack["chain"]["head_after"],
             "files": len(files) + 2}
@@ -239,11 +267,13 @@ def verify(pack_dir: str, signers_path: str, revoked_path: str | None = None) ->
         return result
 
     try:
-        pack = json.loads((root / "pack.json").read_text(encoding="utf-8"))
+        pack = load_strict(root / "pack.json")
+        if not isinstance(pack, dict):
+            return fail("pack_unreadable", "pack.json is not an object")
     except OSError as exc:
         return fail("pack_missing", "pack.json unreadable: %s" % str(exc)[:120])
-    except ValueError as exc:
-        return fail("pack_unreadable", "pack.json is not JSON: %s" % str(exc)[:120])
+    except Exception as exc:  # StrictJSONError or ValueError: duplicate keys, NaN, oversize integers
+        return fail("pack_unreadable", "pack.json is not strict JSON: %s" % str(exc)[:120])
 
     if pack.get("format") != FORMAT:
         return fail("format", "expected %s, got %r" % (FORMAT, pack.get("format")))
@@ -252,16 +282,33 @@ def verify(pack_dir: str, signers_path: str, revoked_path: str | None = None) ->
     files = pack.get("files") or {}
     problems = []
     for name, expected in sorted(files.items()):
-        path = root / name
+        try:
+            path = _safe_path(root, str(name))
+        except PeriodError as exc:
+            return fail("manifest", str(exc))
         if not path.exists():
             problems.append("%s missing" % name)
         elif _sha_file(path) != expected:
             problems.append("%s changed" % name)
-    extra = sorted(p.name for p in root.iterdir()
-                   if p.is_file() and p.name not in files
-                   and p.name not in ("pack.json", "MANIFEST.sha256"))
-    if extra:
-        problems.append("unlisted files: %s" % ", ".join(extra))
+    for entry in sorted(root.rglob("*")):
+        if entry.is_dir():
+            return fail("manifest", "unexpected directory in pack: %s" % entry.name)
+        if entry.name in files or entry.name == "pack.json":
+            continue
+        problems.append("unlisted file: %s" % entry.name)
+    # the manifest an auditor reads with sha256sum must describe exactly the signed set
+    manifest_path = root / "MANIFEST.sha256"
+    if manifest_path.exists():
+        try:
+            listed = {}
+            for line in manifest_path.read_text(encoding="utf-8").splitlines():
+                digest, _, name = line.partition("  ")
+                listed[name.strip()] = digest.strip()
+        except OSError:
+            return fail("manifest", "MANIFEST.sha256 unreadable")
+        expected_set = {k: v for k, v in files.items() if k != "MANIFEST.sha256"}
+        if listed != expected_set:
+            return fail("manifest", "MANIFEST.sha256 does not match the signed file set")
     result["checks"]["files"] = not problems
     if problems:
         return fail("manifest", "; ".join(problems))
@@ -270,8 +317,12 @@ def verify(pack_dir: str, signers_path: str, revoked_path: str | None = None) ->
     first, last = int(pack["period"]["from_ts"]), int(pack["period"]["until_ts"])
     entries = []
     for line in (root / "ledger.jsonl").read_text(encoding="utf-8").splitlines():
-        if line.strip():
+        if not line.strip():
+            continue
+        try:
             entries.append(json.loads(line))
+        except ValueError as exc:
+            return fail("unreadable", "ledger line is not JSON: %s" % str(exc)[:120])
     if len(entries) != int((pack.get("counts") or {}).get("entries") or -1):
         return fail("count", "counts.entries does not match the file")
     previous = str(pack["chain"]["head_before"])
@@ -304,6 +355,9 @@ def verify(pack_dir: str, signers_path: str, revoked_path: str | None = None) ->
 
     # 5. signature
     sig = pack.get("signature") or {}
+    if str(sig.get("namespace") or NAMESPACE) != NAMESPACE:
+        return fail("namespace", "the pack names a namespace it is not allowed to use: %r"
+                    % str(sig.get("namespace"))[:40])
     payload = core.jcs({
         "format": pack["format"], "period": pack["period"], "counts": pack["counts"],
         "chain": pack["chain"], "entries_root": pack["entries_root"],
@@ -312,7 +366,7 @@ def verify(pack_dir: str, signers_path: str, revoked_path: str | None = None) ->
     try:
         result["checks"]["signature"] = bool(sign.verify(
             payload, str(sig.get("signer") or ""), str(sig.get("sig") or ""), signers_path,
-            str(sig.get("namespace") or NAMESPACE), revoked_path=revoked_path))
+            NAMESPACE, revoked_path=revoked_path))
     except Exception:  # noqa: BLE001 - a verifier must not crash on a malformed signature
         result["checks"]["signature"] = False
     if not result["checks"]["signature"]:

@@ -10,6 +10,7 @@ import json
 import pathlib
 import subprocess
 import tempfile
+import time
 import unittest
 
 from mandate import auditperiod, core
@@ -112,9 +113,9 @@ class Tamper(Fixture):
         (self.out / "pack.json").write_text(json.dumps(pack), encoding="utf-8")
         result = self.verify()
         self.assertFalse(result["valid"])
-        # editing the body changes its hash, so the next entry no longer links: "chain" is the first
-        # honest failure, and it is reached before the signature check
-        self.assertIn(result["code"], ("chain", "merkle", "signature"))
+        # the manifest is signed too now, so a fixed pack.json with a stale MANIFEST is caught first;
+        # with the manifest rebuilt, the chain or the merkle root catches it
+        self.assertIn(result["code"], ("manifest", "chain", "merkle", "signature"))
 
     def test_a_deleted_file_is_named(self):
         self.build()
@@ -185,3 +186,95 @@ class Edges(Fixture):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AuditFindings(Fixture):
+    """Every item below came from the 2026-11-29 external review; each must now fail closed."""
+
+    def test_the_namespace_cannot_be_taken_from_the_pack(self):
+        self.build()
+        pack = json.loads((self.out / "pack.json").read_text(encoding="utf-8"))
+        pack["signature"]["namespace"] = "mandate-export"
+        (self.out / "pack.json").write_text(json.dumps(pack), encoding="utf-8")
+        result = self.verify()
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["code"], "namespace")
+
+    def test_a_file_name_that_escapes_the_pack_is_refused(self):
+        self.build()
+        pack = json.loads((self.out / "pack.json").read_text(encoding="utf-8"))
+        pack["files"]["../../etc/passwd"] = "00" * 32
+        (self.out / "pack.json").write_text(json.dumps(pack), encoding="utf-8")
+        result = self.verify()
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["code"], "manifest")
+
+    def test_the_manifest_is_inside_the_signed_set(self):
+        self.build()
+        pack = json.loads((self.out / "pack.json").read_text(encoding="utf-8"))
+        self.assertIn("MANIFEST.sha256", pack["files"])
+
+    def test_a_swapped_manifest_is_refused(self):
+        self.build()
+        (self.out / "MANIFEST.sha256").write_text("00  ledger.jsonl\n", encoding="utf-8")
+        result = self.verify()
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["code"], "manifest")
+
+    def test_dates_do_not_depend_on_the_host_timezone(self):
+        import os
+        saved = os.environ.get("TZ")
+        try:
+            os.environ["TZ"] = "Europe/Berlin"
+            time.tzset()
+            self.assertEqual(auditperiod.parse_time("2026-11-29"), 1795910400)
+            os.environ["TZ"] = "America/Los_Angeles"
+            time.tzset()
+            self.assertEqual(auditperiod.parse_time("2026-11-29"), 1795910400)
+        finally:
+            if saved is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = saved
+            time.tzset()
+
+    def test_pack_json_is_read_strictly(self):
+        self.build()
+        path = self.out / "pack.json"
+        raw = path.read_text(encoding="utf-8")
+        path.write_text(raw.replace('"format": "mandate-audit-period/1"',
+                                    '"format": "mandate-audit-period/1", "format": "x"', 1),
+                        encoding="utf-8")
+        result = self.verify()
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["code"], "pack_unreadable")
+
+    def test_a_broken_ledger_line_is_a_named_failure_not_a_crash(self):
+        import hashlib
+        self.build()
+        path = self.out / "ledger.jsonl"
+        path.write_text(path.read_text(encoding="utf-8") + "{not json}\n", encoding="utf-8")
+        pack = json.loads((self.out / "pack.json").read_text(encoding="utf-8"))
+        pack["files"]["ledger.jsonl"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        (self.out / "pack.json").write_text(json.dumps(pack), encoding="utf-8")
+        (self.out / "MANIFEST.sha256").write_text(
+            "".join("%s  %s\n" % (pack["files"][n], n)
+                    for n in sorted(pack["files"]) if n != "MANIFEST.sha256"), encoding="utf-8")
+        pack["files"]["MANIFEST.sha256"] = hashlib.sha256(
+            (self.out / "MANIFEST.sha256").read_bytes()).hexdigest()
+        (self.out / "pack.json").write_text(json.dumps(pack), encoding="utf-8")
+        result = self.verify()
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["code"], "unreadable")
+
+    def test_lines_without_a_timestamp_are_counted(self):
+        rows = [json.loads(line) for line in self.ledger.read_text(encoding="utf-8").splitlines()]
+        # a well-formed entry that simply has no ts, outside the requested day
+        body = {"type": "receipt", "decision": "executed", "prev": rows[-1]["hash"], "v": 1}
+        rows.append({"body": body, "hash": core.sha256(core.jcs(body))})
+        self.ledger.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows),
+                               encoding="utf-8")
+        built = self.build()
+        pack = json.loads((self.out / "pack.json").read_text(encoding="utf-8"))
+        self.assertEqual(pack["counts"]["lines_without_timestamp"], 1)
+        self.assertEqual(built["entries"], 3)

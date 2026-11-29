@@ -88,7 +88,8 @@ class Gateway:
         mid = message.get("id")
         params = message.get("params") or {}
         name = str(params.get("name") or "") if method == "tools/call" else ""
-        if method == "tools/call" and self.max_calls:
+        if self.max_calls and method in ("tools/call", "tools/list", "resources/read",
+                                         "resources/list", "prompts/get", "prompts/list"):
             now = time.time()
             self._calls = [ts for ts in self._calls if now - ts < self.window_s]
             if len(self._calls) >= self.max_calls:
@@ -112,8 +113,26 @@ class Gateway:
                                   "message": "mandate: tool %r is not allowed by this gateway" % name}}
         self.proc.stdin.write(json.dumps(message) + "\n")
         self.proc.stdin.flush()
-        reply = json.loads(self.proc.stdout.readline() or "{}")
+        raw = self.proc.stdout.readline()
+        if not raw:
+            # a closed child pipe is not an empty success: without a result there is nothing to scan
+            # and nothing to log as allowed
+            if self.ledger:
+                core.append_receipt(self.ledger, verdict(name, "error", audience=self.audience,
+                                                         note="child closed the pipe"))
+            return {"jsonrpc": "2.0", "id": mid,
+                    "error": {"code": -32006, "message": "mandate: the wrapped server closed the pipe"}}
+        try:
+            reply = json.loads(raw)
+        except ValueError:
+            if self.ledger:
+                core.append_receipt(self.ledger, verdict(name, "error", audience=self.audience,
+                                                         note="child returned non-JSON"))
+            return {"jsonrpc": "2.0", "id": mid,
+                    "error": {"code": -32007, "message": "mandate: the wrapped server returned non-JSON"}}
         decision, scan = "allow", None
+        if method == "tools/call" and "result" not in reply:
+            decision = "error"
         if method == "tools/call" and self.scan_responses:
             scan = firewall.scan_mcp_result(reply.get("result") or {})
             if not scan.get("ok"):
@@ -156,14 +175,31 @@ class Gateway:
             pass
 
     # ---------------------------------------------------------------- HTTP
-    def serve_http(self, port: int = 8787, host: str = "127.0.0.1") -> ThreadingHTTPServer:
+    MAX_BODY = 1 << 20
+    MAX_BATCH = 64
+
+    def serve_http(self, port: int = 8787, host: str = "127.0.0.1",
+                   allow_public: bool = False) -> ThreadingHTTPServer:
+        if host not in ("127.0.0.1", "localhost", "::1") and not allow_public:
+            raise core.MandateError(
+                "refusing to bind the MCP gate to %s without --allow-public: the endpoint has no "
+                "authentication" % host)
         gateway = self
 
         class Handler(BaseHTTPRequestHandler):
             server_version = "mandate-mcp-gateway/1"
 
             def do_POST(self):  # noqa: N802
-                length = int(self.headers.get("Content-Length") or 0)
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    self._send(400, {"jsonrpc": "2.0", "id": None,
+                                     "error": {"code": -32700, "message": "bad Content-Length"}})
+                    return
+                if length < 0 or length > Gateway.MAX_BODY:
+                    self._send(413, {"jsonrpc": "2.0", "id": None,
+                                     "error": {"code": -32600, "message": "body too large"}})
+                    return
                 try:
                     payload = json.loads(self.rfile.read(length) or b"{}")
                 except ValueError:
@@ -172,14 +208,19 @@ class Gateway:
                     return
                 with gateway._lock:
                     if isinstance(payload, list):
+                        if len(payload) > Gateway.MAX_BATCH:
+                            self._send(413, {"jsonrpc": "2.0", "id": None,
+                                             "error": {"code": -32600,
+                                                       "message": "batch larger than %d"
+                                                                  % Gateway.MAX_BATCH}})
+                            return
                         reply = [gateway.handle(item) for item in payload]
                     else:
                         reply = gateway.handle(payload)
                 self._send(200, reply)
 
             def do_GET(self):  # noqa: N802
-                self._send(200, {"service": "mandate-mcp-gateway",
-                                 "post": "/mcp", "verdicts": gateway.ledger})
+                self._send(200, {"service": "mandate-mcp-gateway", "post": "/mcp"})
 
             def _send(self, status: int, body) -> None:
                 raw = json.dumps(body, ensure_ascii=False).encode("utf-8")

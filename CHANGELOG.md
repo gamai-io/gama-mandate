@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.0.40 — 2026-11-29
+
+**Security fixes in 1.0.39's own features, found by an external review of the audit pack and the MCP gate.**
+
+### `mandate audit period` / `verify-period`
+- **The namespace is no longer read from the pack.** `verify-period` passed `pack["signature"]["namespace"]`
+  into `sign.verify`, so a pack could name any namespace the signer's key was trusted for. It now uses the
+  constant and refuses a pack that names another one (`code: namespace`).
+- **`MANIFEST.sha256` is inside the signed set** and is recomputed against it; swapping the manifest fails
+  with `manifest` instead of being ignored.
+- **File names from `pack["files"]` are confined to the pack directory** (absolute paths and `..` are
+  refused); unexpected subdirectories are refused as unlisted content.
+- **`pack.json` is parsed with the strict loader** (duplicate keys, NaN, oversized integers refused), the
+  same loader used for every other signed artifact.
+- **Dates are UTC and timezone-independent.** `time.mktime(...) − time.timezone` gave a different epoch on a
+  host set to `Europe/Berlin` (verified with `TZ`), so the period boundary depended on the auditor's laptop.
+- **A malformed ledger line is a named failure, not a crash** (`code: unreadable`); a non-hex entry hash is
+  `merkle`, not a traceback.
+- Entries skipped because they carry no `ts` are counted (`counts.lines_without_timestamp`).
+
+### `mandate mcp gateway` / `mcp config`
+- **No "allow" verdict without a result.** A reply with neither `result` nor `error`, a closed pipe, or a
+  non-JSON line is logged as `error` and returned as a JSON-RPC error (−32006/−32007); previously it was
+  recorded as `allow` with an empty scan.
+- **The budget covers every forwarded method**, not only `tools/call` (`tools/list` amplification is a real
+  loop), and the HTTP worker caps body size (1 MiB) and batch length (64).
+- **`--host` outside loopback is refused** unless `--allow-public` is passed: the endpoint has no
+  authentication and its `GET` no longer advertises the ledger path.
+
+Suite 979 → 992 tests.
+
 ## 1.0.39 — 2026-11-29
 
 ### The MCP gate gets a client config generator and a rate

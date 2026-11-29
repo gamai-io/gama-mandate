@@ -47,3 +47,7 @@
 {"action": "call", "audience": "", "decision": "allow", "tool": "pay", "ts": 1795945914, "type": "control", "v": 1}
 {"action": "call", "audience": "", "decision": "allow", "tool": "pay", "ts": 1795947773, "type": "control", "v": 1}
 {"action": "call", "audience": "", "decision": "allow", "tool": "pay", "ts": 1795955889, "type": "control", "v": 1}
+{"action": "call", "audience": "", "decision": "allow", "tool": "read", "ts": 1795965236, "type": "control", "v": 1}
+{"action": "call", "audience": "", "decision": "allow", "tool": "pay", "ts": 1795965295, "type": "control", "v": 1}
+{"action": "call", "audience": "", "decision": "allow", "tool": "pay", "ts": 1795965438, "type": "control", "v": 1}
+{"action": "call", "audience": "", "decision": "allow", "tool": "read", "ts": 1795965491, "type": "control", "v": 1}
