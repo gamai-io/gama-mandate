@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.45 — 2026-11-29
+
+- **1.0.44 was published from a commit that was then rewritten**, so its artifact cannot be rebuilt from any
+  commit that exists: the release job built it before an amend, and `verify_pypi` reports two differing files
+  because the bytes carry the first build's timestamps. The content is identical to this release. This is the
+  same lesson as 1.0.41 and proofgate 0.3.2, learned once more: **a tag that a workflow has already run on is
+  not moved**, not even before the upload finishes.
+- No code change; supersedes 1.0.44.
+
 ## 1.0.44 — 2026-11-29
 
 ### The quickstart now says what it is
