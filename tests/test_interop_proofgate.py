@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pathlib
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -16,6 +17,8 @@ def _key(dirpath: pathlib.Path, name: str) -> pathlib.Path:
     return key
 
 
+@unittest.skipIf(sys.version_info < (3, 10),
+                 "proofgate-runtime requires Python 3.10+; the bridge is tested there")
 class Bridge(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
