@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.39 — 2026-11-29
+
+### The MCP gate gets a client config generator and a rate
+- **`mandate mcp config --client claude|vscode|opencode|generic|hosted`** prints the document that client
+  actually reads, pointing it at `mandate mcp gateway` instead of the raw server. Gateway mode refuses to
+  generate a config without `--cmd`: a gate in front of nothing breaks at launch.
+- **`--max-calls N --window-s S`** on the gateway refuses the (N+1)-th tool call in the window with MCP
+  error `-32004` and writes `budget: N calls in Ss` to the ledger. The allow list is checked first, so a
+  denied tool never consumes budget.
+- `docs/MCP_CONFIG.md` gives the four shapes, a one-line way to see whether the client is talking past the
+  gate, and the limits: stdio by default, `--http` has no authentication, a budget is rate and not cost.
+- 15 tests.
+
 ## 1.0.38 — 2026-11-29
 
 ### The period pack, and an offline verifier for it

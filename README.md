@@ -54,9 +54,9 @@ is how to hand an auditor a redacted record that still proves it is the same rec
 and an honest comparison with the strongest open agent firewall; [`docs/TLS_INTERCEPT.md`](docs/TLS_INTERCEPT.md)
 is the optional TLS interception, including what a local CA costs you.
 
-**v1.0.38** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
+**v1.0.39** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
 
-**Status:** 964 tests collected; 0 failed. On a host with Node and bubblewrap 959
+**Status:** 979 tests collected; 0 failed. On a host with Node and bubblewrap 974
 pass; the rest skip with a stated reason, and CI skips more where those tools are
 absent. `python3 -m pytest -q tests/`.
 
@@ -139,7 +139,7 @@ Each of these produces or protects the same receipt; none of them is a second pr
 | **TLS interception** | optional: scan HTTPS bodies with a local CA | [`docs/TLS_INTERCEPT.md`](docs/TLS_INTERCEPT.md) |
 | **taint bridge** | a flagged input becomes `trust=untrusted`, and `require_trusted` refuses the effect | `mandate taint --help` |
 | **capability tokens** | delegated authority that can only narrow | [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md) |
-| **MCP gate** | lock the tool list, gate effects, scan tool responses | [`docs/BROKER.md`](docs/BROKER.md) |
+| **MCP gate** | lock the tool list, gate effects, scan tool responses, per-window budget; `mcp config` writes the client file for Claude/VS Code/opencode | [`docs/MCP_CONFIG.md`](docs/MCP_CONFIG.md) |
 | **disclosure** | a redacted receipt that still proves it is the same receipt | [`docs/DISCLOSURE.md`](docs/DISCLOSURE.md) |
 | **hardware keys** | what a security key proves, and what it does not | [`docs/HARDWARE.md`](docs/HARDWARE.md) |
 | **conformance kit** | run 11 cases against *your* verifier | [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md) |

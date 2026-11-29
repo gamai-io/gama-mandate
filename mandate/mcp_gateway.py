@@ -63,7 +63,8 @@ class Gateway:
     """One child process, one message at a time, a ledger entry per call."""
 
     def __init__(self, cmd: str, ledger: str = "gateway.jsonl", allow=None, deny=None,
-                 audience: str = "", scan_responses: bool = True, env: dict | None = None):
+                 audience: str = "", scan_responses: bool = True, env: dict | None = None,
+                 max_calls: int = 0, window_s: int = 60):
         self.cmd = str(cmd)
         self.ledger = ledger
         self.allow = {str(x) for x in (allow or []) if str(x)}
@@ -72,6 +73,11 @@ class Gateway:
         self.scan_responses = scan_responses
         self.env = {**os.environ, **(env or {})}
         self._lock = threading.Lock()
+        # A gate that allows every tool forever is a gate with no rate. `max_calls` per `window_s`
+        # bounds an agent that loops, and the refusal is written to the same ledger as any other verdict.
+        self.max_calls = int(max_calls or 0)
+        self.window_s = max(1, int(window_s or 60))
+        self._calls: list[float] = []
         self.proc = subprocess.Popen(shlex.split(self.cmd), stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=sys.stderr,
                                      text=True, bufsize=1, env=self.env)
@@ -82,6 +88,19 @@ class Gateway:
         mid = message.get("id")
         params = message.get("params") or {}
         name = str(params.get("name") or "") if method == "tools/call" else ""
+        if method == "tools/call" and self.max_calls:
+            now = time.time()
+            self._calls = [ts for ts in self._calls if now - ts < self.window_s]
+            if len(self._calls) >= self.max_calls:
+                if self.ledger:
+                    core.append_receipt(self.ledger, verdict(
+                        name, "block", audience=self.audience,
+                        note="budget: %d calls in %ds" % (self.max_calls, self.window_s)))
+                return {"jsonrpc": "2.0", "id": mid,
+                        "error": {"code": -32004,
+                                  "message": "mandate: budget exhausted (%d calls per %ds)"
+                                             % (self.max_calls, self.window_s)}}
+            self._calls.append(now)
         if method == "tools/call":
             if name in self.deny or (self.allow and name not in self.allow):
                 decision = "block"

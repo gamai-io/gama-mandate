@@ -4,7 +4,7 @@ Pre-filled answers to the questions a bank's security/procurement process asks.
 Every "no" is a real gap with a plan; a questionnaire that answers "yes" to
 everything is the first thing a reviewer distrusts.
 
-Product: `gama-mandate` 1.0.38 and the four companion packages (`gamai-trust`,
+Product: `gama-mandate` 1.0.39 and the four companion packages (`gamai-trust`,
 `gamai-guard`, `gamai-plugins`, `gama-l`). Vendor: GAMA TRADE d.o.o. / gamAI,
 Usora, Bosnia and Herzegovina.
 
@@ -120,22 +120,22 @@ Usora, Bosnia and Herzegovina.
 The trusted publisher for `gamai-io/mandate` + `release.yml` exists and
 `PYPI_OIDC=true` is set, so a release published **by CI** carries an attestation.
 
-**What actually happened:** 1.0.0–1.0.38 were uploaded by hand with an API token
+**What actually happened:** 1.0.0–1.0.39 were uploaded by hand with an API token
 *before* the CI job ran. The OIDC job then skipped the already-existing files
 (`skip_existing: true`), so those versions have **no** attestation — PyPI told us
 so by email ("API token used to upload … despite Trusted Publishing enabled").
-From 1.0.38 the tag is published only by CI; the token path is not used for this
+From 1.0.39 the tag is published only by CI; the token path is not used for this
 package.
 
 Check it without trusting us — the command does the same thing:
 
 ```bash
-mandate provenance --version 1.0.38 --text
-# gama-mandate 1.0.38: 2/2 files attested
-#   gama_mandate-1.0.38-py3-none-any.whl   yes <- GitHub gamai-io/mandate release.yml
+mandate provenance --version 1.0.39 --text
+# gama-mandate 1.0.39: 2/2 files attested
+#   gama_mandate-1.0.39-py3-none-any.whl   yes <- GitHub gamai-io/mandate release.yml
 
 curl -s -o /dev/null -w "%{http_code}\n" \
-  https://pypi.org/integrity/gama-mandate/1.0.38/\
-gama_mandate-1.0.38-py3-none-any.whl/provenance    # 200 = attested by CI/OIDC
+  https://pypi.org/integrity/gama-mandate/1.0.39/\
+gama_mandate-1.0.39-py3-none-any.whl/provenance    # 200 = attested by CI/OIDC
 gama_mandate-1.0.6-py3-none-any.whl/provenance     # 404 = token upload, cannot be repaired
 ```

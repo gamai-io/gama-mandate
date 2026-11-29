@@ -1132,6 +1132,23 @@ def main(argv=None) -> int:
     p_mv.add_argument("--lock", required=True)
     p_mv.add_argument("--cmd", dest="mcp_server_cmd", required=True)
     _add_sandbox_args(p_mv)
+    p_mc = mcp_sub.add_parser("config",
+                              help="print the client config that runs the gate (not the raw server)")
+    p_mc.add_argument("--client", required=True,
+                      choices=("claude", "vscode", "opencode", "generic", "hosted"))
+    p_mc.add_argument("--mode", choices=("server", "gateway"), default="server",
+                      help="server: our MCP server; gateway: gate in front of --cmd")
+    p_mc.add_argument("--cmd", dest="mcp_server_cmd", default="",
+                      help="the MCP server the gate wraps (required for --mode gateway)")
+    p_mc.add_argument("--ledger", dest="gw_ledger", default="gateway.jsonl")
+    p_mc.add_argument("--allow", action="append", default=None)
+    p_mc.add_argument("--deny", action="append", default=None)
+    p_mc.add_argument("--max-calls", dest="max_calls", type=int, default=0)
+    p_mc.add_argument("--window-s", dest="window_s", type=int, default=60)
+    p_mc.add_argument("--url", default="", help="gateway URL, for --client hosted")
+    p_mc.add_argument("--name", default="mandate")
+    p_mc.add_argument("--out", default=None)
+
     p_gw = mcp_sub.add_parser("gateway")
     p_gw.add_argument("--cmd", dest="mcp_server_cmd", required=True)
     p_gw.add_argument("--ledger", dest="gw_ledger", default="gateway.jsonl")
@@ -1140,6 +1157,9 @@ def main(argv=None) -> int:
     p_gw.add_argument("--allow", action="append", default=None)
     p_gw.add_argument("--deny", action="append", default=None)
     p_gw.add_argument("--audience", default="")
+    p_gw.add_argument("--max-calls", dest="max_calls", type=int, default=0,
+                      help="refuse more than N tool calls per --window-s (0 = unlimited)")
+    p_gw.add_argument("--window-s", dest="window_s", type=int, default=60)
     p_gw.add_argument("--no-scan", dest="no_scan", action="store_true")
     _add_sandbox_args(p_gw)
 
@@ -2496,6 +2516,18 @@ def main(argv=None) -> int:
             return _cmd_export(args)
 
         if args.cmd == "mcp":
+            if getattr(args, "mcp_cmd", "") == "config":
+                from . import mcp_config
+                if args.mode == "gateway" and not args.mcp_server_cmd:
+                    _emit({"error": "usage", "message": "--mode gateway needs --cmd"}, None)
+                    return 2
+                argv = mcp_config.server_argv(args.mode, args.mcp_server_cmd or "",
+                                              args.gw_ledger, args.allow, args.deny,
+                                              args.max_calls, args.window_s)
+                document = mcp_config.config(args.client, argv, args.name, args.url)
+                _emit({"client": args.client, "argv": argv, "run": mcp_config.shell_line(argv),
+                       "config": document}, args.out)
+                return 0
             if getattr(args, "mcp_cmd", "") == "gateway":
                 from . import mcp_gateway as gw_mod
                 allow = list(args.allow or [])
@@ -2505,7 +2537,9 @@ def main(argv=None) -> int:
                 gw = gw_mod.Gateway(args.mcp_server_cmd, args.gw_ledger,
                                     allow=allow or pol_allow, deny=deny or pol_deny,
                                     audience=args.audience,
-                                    scan_responses=not args.no_scan)
+                                    scan_responses=not args.no_scan,
+                                    max_calls=int(getattr(args, "max_calls", 0) or 0),
+                                    window_s=int(getattr(args, "window_s", 60) or 60))
                 try:
                     if args.http:
                         server = gw.serve_http(args.http, args.host)
