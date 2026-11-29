@@ -19,7 +19,7 @@ jobs:
       - name: Install tools
         run: python -m pip install --upgrade pip build twine ruff pytest
       - name: Install the project (claims compares the installed version)
-        run: python -m pip install -e .
+        run: python -m pip install -e '.[interop]'
       - name: Lint
         run: ruff check .
       - name: Tag matches the package version
