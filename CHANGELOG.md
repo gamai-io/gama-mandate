@@ -1,4 +1,10 @@
 # Changelog
+
+## 1.0.37 — 2026-11-29
+
+### Documentation only
+- The README carries the same stack block as every other package in the set, so the PyPI page and the six layer repositories describe one stack instead of two. No code, no behaviour, no API change; the version moves only because a PyPI description cannot be edited without an upload.
+
 ## 1.0.36 — 2026-11-28
 
 ### Pre-flight risk tier, ported from the one useful part of `risk-calib`
