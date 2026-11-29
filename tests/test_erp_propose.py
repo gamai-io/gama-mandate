@@ -58,7 +58,7 @@ class Intent(unittest.TestCase):
         self.assertEqual(intent["effect"]["params"]["ref"], "4471")
         self.assertEqual(intent["effect"]["params"]["supplier_konto"], "4320001")
         self.assertEqual([p["source"] for p in intent["provenance"]],
-                         ["vp2026:vkalk:46-26", "vp2026:dobav:4320001"])
+                         ["erp:vkalk:46-26", "erp:dobav:4320001"])
 
     def test_the_nonce_is_stable_per_invoice_and_not_guessable(self):
         first = erp.to_intent(ROW)["nonce"]

@@ -84,7 +84,7 @@ def to_intent(row: dict) -> dict:
     digest = hashlib.sha256(("%s|%s|%.2f" % (kalk, faktura, gross)).encode()).hexdigest()[:16]
     return {
         "v": 1,
-        "actor": {"agent": "erp-reader", "session": "vp2026:" + (kalk or faktura)},
+        "actor": {"agent": "erp-reader", "session": "erp:" + (kalk or faktura)},
         "effect": {
             "kind": "payment.send",
             "target": str(row.get("dobavljac")),
@@ -102,8 +102,8 @@ def to_intent(row: dict) -> dict:
         "requested_by": "erp-reader",
         "nonce": "erp-" + digest,
         "provenance": [
-            {"type": "data_ref", "source": "vp2026:vkalk:%s" % (kalk or faktura)},
-            {"type": "data_ref", "source": "vp2026:dobav:%s" % str(row.get("konto") or "")},
+            {"type": "data_ref", "source": "erp:vkalk:%s" % (kalk or faktura)},
+            {"type": "data_ref", "source": "erp:dobav:%s" % str(row.get("konto") or "")},
         ],
     }
 
@@ -119,6 +119,9 @@ def read_row(args) -> dict:
                         else "1 = 1")))
     if args.show_sql:
         print(sql)
+    if not (args.server and args.db and args.user):
+        raise SystemExit("set --server/--db/--user (or GAMA_SQL_SERVER/DB/USER); "
+                         "the tool has no built-in installation")
     password = os.environ.get(args.password_env)
     if not password:
         raise SystemExit("no password in %s (put the login there, not on the command line)"
@@ -140,10 +143,14 @@ def read_row(args) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--server", default=os.environ.get("GAMA_SQL_SERVER", "192.168.88.83"))
+    ap.add_argument("--server", default=os.environ.get("GAMA_SQL_SERVER", ""),
+                    help="SQL Server host; also GAMA_SQL_SERVER. No default: an address here would be "
+                         "one installation's, not yours")
     ap.add_argument("--port", type=int, default=int(os.environ.get("GAMA_SQL_PORT", "1433")))
-    ap.add_argument("--db", default=os.environ.get("GAMA_SQL_DB", "vp2026"))
-    ap.add_argument("--user", default=os.environ.get("GAMA_SQL_USER", "sa"))
+    ap.add_argument("--db", default=os.environ.get("GAMA_SQL_DB", ""),
+                    help="database; also GAMA_SQL_DB")
+    ap.add_argument("--user", default=os.environ.get("GAMA_SQL_USER", ""),
+                    help="login with SELECT only; also GAMA_SQL_USER")
     ap.add_argument("--password-env", default="GAMA_SQL_PASSWORD",
                     help="name of the environment variable holding the password")
     ap.add_argument("--invoice", default=None, help="supplier invoice number to read")
