@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.41 — 2026-11-29
+
+- **`mandate.interop.to_proofgate`**: converts a receipt body and its intent into a `proofgate-runtime`
+  receipt signed with the approver's SSH key, so a verifier that knows nothing about mandate can check the
+  claim (`verify_receipt(converted, signers_path=...)`). The original receipt and its signature travel in
+  `meta`; the mandate chain link is preserved as `prev_hash`.
+- `docs/INTEROP.md` states what the conversion proves (primitive-level interoperability) and what it does
+  not (a shared meaning of the fields), and keeps the honest sentence: same signature primitive, different
+  payload schemas.
+- Three tests build a receipt, convert it, verify it with proofgate, and confirm a tampered conversion fails.
+
 ## 1.0.40 — 2026-11-29
 
 **Security fixes in 1.0.39's own features, found by an external review of the audit pack and the MCP gate.**
