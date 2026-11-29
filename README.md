@@ -100,6 +100,8 @@ Run it in an empty directory. Nothing below needs a network, database or cluster
 ```bash
 mandate init --dir .                    # policy.json, allowed_signers, config, example intent
 
+# demo only: the approver's private key belongs on the approver's machine, not next to the agent.
+# In a real deployment you keep ./approver_key there and paste only the public half into allowed_signers.
 ssh-keygen -q -t ed25519 -f ./approver_key -C mandate -N ""
 printf 'approver namespaces="mandate" %s\n' "$(cat approver_key.pub)" >> trust/allowed_signers
 
@@ -113,6 +115,10 @@ mandate verify --receipt receipt.json --intent examples/intent.json --grant gran
 
 Expected:
 `{"valid": true, "decision": "executed", "executed": true, "observed": false, "signed": false}`.
+This quickstart runs both roles on one machine so it can finish in 60 seconds. That is a demo, not the
+security model: the point of a grant is that the **approver holds the key the agent does not** — an agent that
+can read `approver_key` can approve itself, and then the record is honest but the control is gone.
+
 `valid` is the cryptographic check; `executed` says the **grant was spent** and
 the receipt records it. It is not a bank confirmation: the broker executes and
 reports, and without `--key` on `redeem` the receipt is unsigned (tamper-evident

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.44 — 2026-11-29
+
+### The quickstart now says what it is
+- The 60-second demo generates `approver_key` in the same directory as the agent and approves from there. That
+  works, and it hides the point: **a grant is only a control when the approver holds the key the agent cannot
+  read.** The README now says the demo is a demo, that the private key belongs on the approver's machine, and
+  that an agent which can read `approver_key` can approve itself — the record stays honest, the control is gone.
+- `tests/test_readme_disclosure.py` pins that paragraph. Documentation and one test; no behaviour change.
+
 ## 1.0.43 — 2026-11-29
 
 ### Payment policy: the five families a text filter cannot see

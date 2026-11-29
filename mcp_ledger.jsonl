@@ -53,3 +53,4 @@
 {"action": "call", "audience": "", "decision": "allow", "tool": "read", "ts": 1795965491, "type": "control", "v": 1}
 {"action": "call", "audience": "", "decision": "allow", "tool": "pay", "ts": 1795975833, "type": "control", "v": 1}
 {"action": "call", "audience": "", "decision": "allow", "tool": "pay", "ts": 1795986060, "type": "control", "v": 1}
+{"action": "call", "audience": "", "decision": "allow", "tool": "pay", "ts": 1795990739, "type": "control", "v": 1}
