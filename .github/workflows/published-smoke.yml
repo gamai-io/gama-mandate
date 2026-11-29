@@ -27,7 +27,8 @@ jobs:
         working-directory: /tmp
         run: |
           python -m pip install --quiet --no-cache-dir --upgrade \
-            gama-mandate gamai-tripwire gamai-plugins gamai-guard sigil-profile
+            gama-mandate gamai-tripwire gamai-plugins gamai-guard sigil-profile \
+            gamai-trust proofgate-runtime gama-l
       - name: PyPI is not older than tools/published_versions.json
         run: |
           python3 - <<'PY'
@@ -65,3 +66,25 @@ jobs:
           import gamai_plugins, importlib.metadata as md
           print("gamai-plugins", md.version("gamai-plugins"), "imports")
           PY
+
+  audit:
+    # The eight packages are one stack; a CVE in any of their dependencies is a CVE in the stack.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.12"
+      - name: Install pip-audit
+        run: python -m pip install --quiet pip-audit
+      - name: Audit the pinned published versions
+        run: |
+          python3 - <<'PY'
+          import json
+          versions = json.load(open("tools/published_versions.json"))
+          with open("/tmp/req.txt", "w") as fh:
+              for name, version in sorted(versions.items()):
+                  fh.write("%s==%s\n" % (name, version))
+          print(open("/tmp/req.txt").read().strip())
+          PY
+          pip-audit -r /tmp/req.txt --progress-spinner off
