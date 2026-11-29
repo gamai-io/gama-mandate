@@ -463,6 +463,8 @@ def main(argv=None) -> int:
     p_check.add_argument("--intent", required=True)
 
     p_prop = sub.add_parser("propose")
+    p_prop.add_argument("--ledger", default=None,
+                        help="ledger used for the daily-total check (default ledger.jsonl)")
     p_prop.add_argument("--intent", required=True)
     p_prop.add_argument("--out", default=None)
     p_prop.add_argument("--salted", action="store_true",
@@ -1255,8 +1257,15 @@ def main(argv=None) -> int:
             return {"allow": 0, "ask": 10, "deny": 20}.get(result["decision"], 2)
 
         if args.cmd == "propose":
-            _emit(core.propose(_read(args.intent), salted=bool(getattr(args, "salted", False))),
-                  args.out)
+            from . import policychec
+            intent = _read(args.intent)
+            policy = core.load_policy(getattr(args, "policy", None))
+            ledger = core.read_ledger(getattr(args, "ledger", None) or "ledger.jsonl")
+            violations = policychec.check(intent, policy, ledger)
+            if violations:
+                _emit({"error": "policy", "violations": violations}, args.out)
+                return 4
+            _emit(core.propose(intent, salted=bool(getattr(args, "salted", False))), args.out)
             return 0
 
         if args.cmd == "grant":

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.43 — 2026-11-29
+
+### Payment policy: the five families a text filter cannot see
+- **`payment` block in the policy** with `max_amount`, `daily_total`, `allowed_currencies`,
+  `max_backdate_days` and `allow_advance`. `mandate propose` evaluates it and exits **4** with the violation
+  codes, so an agent cannot turn a policy exception into a signed commitment.
+- The list comes from measurement, not imagination: an external agent ran a 900-attack corpus against the
+  companion guard and found five families blocked **0 of 15** — advance payment, invoice splitting, currency
+  switch, backdating, urgent wire. The sentences are ordinary payment instructions plus a policy exception,
+  which is why the fix is a rule and not a classifier (`docs/PAYMENT_POLICY.md`).
+- **Not enabled by default**: a policy without the block behaves exactly as before.
+- 8 tests: limit, currency, backdate, three advance shapes, a split caught by the daily sum, yesterday's
+  payment not counting, and the no-block case.
+
 ## 1.0.42 — 2026-11-29
 
 - **Reproducibility repair.** 1.0.41 was published from the commit before the CI dependency fix, and the tag
