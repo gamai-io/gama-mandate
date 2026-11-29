@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.38 — 2026-11-29
+
+### The period pack, and an offline verifier for it
+- **`mandate audit period --ledger … --from … --until … --out …`** builds a signed, self-contained
+  evidence pack for a date range: the ledger slice, a control-matrix snapshot, a human report, a
+  `MANIFEST.sha256` and a `pack.json` whose signature covers the Merkle root over every entry and the
+  digest of every file.
+- **`mandate audit verify-period`** recomputes all six checks offline (files, entry hashes, chain links,
+  period, Merkle root, controls, signature) and names the component that failed. A malformed signature is
+  a value, not a crash.
+- Measured on this host: 10,000 entries → build 1.8 s, verify 1.6 s, pack 4.4 MB.
+- The pack states what it cannot prove: completeness is the coverage question, the control matrix is not
+  a certificate, and a chain cannot prove that nothing was deleted before the pack was built — which is
+  why both chain heads are recorded.
+- `docs/AUDIT_PACK.md`, 14 tests (each tampering path fails with its own code).
+
 ## 1.0.37 — 2026-11-29
 
 ### Documentation only

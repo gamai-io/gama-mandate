@@ -1180,6 +1180,28 @@ def main(argv=None) -> int:
     p_ab.add_argument("--key", required=True)
     p_ab.add_argument("--signer", default=None)
     p_ab.add_argument("--out", default=None)
+    p_apd = audit_sub.add_parser("period",
+                                 help="build a signed evidence pack for a date range")
+    p_apd.add_argument("--ledger", required=True)
+    p_apd.add_argument("--from", dest="period_from", required=True,
+                       help="YYYY-MM-DD or epoch; the first day is included whole")
+    p_apd.add_argument("--until", required=True,
+                       help="YYYY-MM-DD or epoch; the last day is included whole")
+    p_apd.add_argument("--out", required=True, help="output directory for the pack")
+    p_apd.add_argument("--key", required=True)
+    p_apd.add_argument("--signer", default=None)
+    p_apd.add_argument("--framework", default="",
+                       choices=("", "dora", "ai_act"),
+                       help="filter the control snapshot to one framework")
+    p_apd.add_argument("--force", action="store_true",
+                       help="write into a non-empty output directory")
+
+    p_avp = audit_sub.add_parser("verify-period",
+                                 help="verify a period pack offline")
+    p_avp.add_argument("--pack", required=True)
+    p_avp.add_argument("--signers", default=None,
+                       help="allowed signers (defaults to the global --signers)")
+
     p_av = audit_sub.add_parser("verify")
     p_av.add_argument("--bundle", required=True)
     p_av.add_argument("--log-signers", dest="log_signers", required=True)
@@ -2538,6 +2560,20 @@ def main(argv=None) -> int:
                                        if args.witness_state else None))
                     _emit(bundle, args.out)
                     return 0
+                if getattr(args, "audit_cmd", None) == "period":
+                    from . import auditperiod
+                    _emit(auditperiod.build(args.ledger, args.period_from, args.until,
+                                            args.key, args.out, signer=args.signer,
+                                            framework=getattr(args, "framework", ""),
+                                            force=bool(getattr(args, "force", False))), None)
+                    return 0
+                if getattr(args, "audit_cmd", None) == "verify-period":
+                    from . import auditperiod
+                    result = auditperiod.verify(args.pack,
+                                                getattr(args, "signers", None) or args.signers,
+                                                revoked_path=args.revoked)
+                    _emit(result, None)
+                    return 0 if result.get("valid") else 1
                 if getattr(args, "audit_cmd", None) == "verify":
                     result = maudit.verify_bundle_file(
                         args.bundle, args.signers, args.log_signers,

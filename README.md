@@ -54,9 +54,9 @@ is how to hand an auditor a redacted record that still proves it is the same rec
 and an honest comparison with the strongest open agent firewall; [`docs/TLS_INTERCEPT.md`](docs/TLS_INTERCEPT.md)
 is the optional TLS interception, including what a local CA costs you.
 
-**v1.0.37** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
+**v1.0.38** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
 
-**Status:** 940 tests collected; 0 failed. On a host with Node and bubblewrap 935
+**Status:** 954 tests collected; 0 failed. On a host with Node and bubblewrap 949
 pass; the rest skip with a stated reason, and CI skips more where those tools are
 absent. `python3 -m pytest -q tests/`.
 
@@ -143,6 +143,7 @@ Each of these produces or protects the same receipt; none of them is a second pr
 | **disclosure** | a redacted receipt that still proves it is the same receipt | [`docs/DISCLOSURE.md`](docs/DISCLOSURE.md) |
 | **hardware keys** | what a security key proves, and what it does not | [`docs/HARDWARE.md`](docs/HARDWARE.md) |
 | **conformance kit** | run 11 cases against *your* verifier | [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md) |
+| **period pack** | a signed, self-contained evidence pack for a date range, verified offline (10.000 entries: 1,8 s build / 1,6 s verify) | [`docs/AUDIT_PACK.md`](docs/AUDIT_PACK.md) |
 | **bank pack** | procurement answers, control matrix, pilot SOW, DORA evidence | [`docs/PROCUREMENT_ANSWERS.md`](docs/PROCUREMENT_ANSWERS.md) |
 
 Everything else — examples, operations, the transparency log, the effect broker,
