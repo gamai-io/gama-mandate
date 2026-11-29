@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-from mandate import core, interop
+from mandate import interop
 
 
 def _key(dirpath: pathlib.Path, name: str) -> pathlib.Path:
