@@ -10,6 +10,7 @@ from __future__ import annotations
 import pathlib
 import unittest
 
+
 def _root() -> pathlib.Path:
     for parent in pathlib.Path(__file__).resolve().parents:
         if (parent / "README.md").exists():
