@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.42 — 2026-11-29
+
+- **Reproducibility repair.** 1.0.41 was published from the commit before the CI dependency fix, and the tag
+  was then moved, so `verify_pypi` reported 2 files that differ from the tag. A published version cannot be
+  repaired; this release is the same code with the CI fix included, and the tag is the artifact's tag.
+- No runtime change (the diff is CI configuration and one test skip for Python 3.9).
+
 ## 1.0.41 — 2026-11-29
 
 - **`mandate.interop.to_proofgate`**: converts a receipt body and its intent into a `proofgate-runtime`
