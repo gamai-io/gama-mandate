@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.0.46 — 2026-11-30
+
+### The payment policy now fails closed on input it cannot read
+An external review reproduced six bypasses against 1.0.45, each of which returned "no violation":
+- an amount written `"1.234,56"` was parsed to `0.00`, and a negative amount was never over a limit;
+- `max_amount` / `daily_total` written as strings switched their rule off (`isinstance(..., (int, float))`);
+- `invoice_date` in `DD.MM.YYYY` (the local form) skipped the backdate rule, as did a date nested one level
+  deeper in `params`, and a future date passed because the age was negative;
+- an executed ledger row without `payment_amount` counted as `0`;
+- only the exact kind `payment.send` was checked, so `payment.transfer` was not.
+
+New codes: `E_AMOUNT_INVALID`, `E_AMOUNT_NEGATIVE`, `E_DATE_INVALID`, `E_POLICY_INVALID`,
+`E_LEDGER_ROW_INVALID`, `E_LEDGER_MISSING`. The day boundary is UTC, so a ledger written on one host is summed
+the same way on another. Every rule now applies to any `payment.*` kind.
+
+### The rule could not have fired on the product's own receipts
+`core.build_receipt` recorded the supplier and the amount nowhere, so `E_DAILY_TOTAL` could only be triggered by
+a hand-made fixture. Receipts now carry `payment_target` and `payment_amount`, and rows written before this
+release are read from `render.fields`.
+
+### The MCP door skips the CLI gate
+`mandate_propose` over MCP called `core.propose` directly, so an agent could move a policy exception into a
+signed commitment without passing the check. It now runs the same policy gate and returns
+`{"error": "policy", "violations": [...]}`.
+
+### The claims gate did not cover two shipped documents
+`docs/QUESTIONNAIRE.md` and `docs/SUPPLY_CHAIN.md` still said 1.0.33 while the package was 1.0.45, and the gate
+reported "consistent". Both are version anchors now.
+
+34 new tests (`tests/test_policy_hardening.py`, `tests/test_policy_cli.py`, `tests/test_payment_end_to_end.py`).
+
 ## 1.0.45 — 2026-11-29
 
 - **1.0.44 was published from a commit that was then rewritten**, so its artifact cannot be rebuilt from any

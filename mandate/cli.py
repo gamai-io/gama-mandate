@@ -1260,8 +1260,17 @@ def main(argv=None) -> int:
             from . import policychec
             intent = _read(args.intent)
             policy = core.load_policy(getattr(args, "policy", None))
-            ledger = core.read_ledger(getattr(args, "ledger", None) or "ledger.jsonl")
-            violations = policychec.check(intent, policy, ledger)
+            ledger_path = getattr(args, "ledger", None) or "ledger.jsonl"
+            payment = (policy or {}).get("payment") or {}
+            violations = []
+            # A limit that sums today's payments is only a limit if the history is actually read. A missing file
+            # is an empty history on a first run — and a silent bypass when the path is wrong. Say which it is.
+            if isinstance(payment, dict) and payment.get("daily_total") is not None \
+                    and getattr(args, "ledger", None) and not os.path.exists(ledger_path):
+                violations.append({"code": "E_LEDGER_MISSING",
+                                   "detail": "daily_total is set but %s does not exist" % ledger_path})
+            ledger = core.read_ledger(ledger_path)
+            violations.extend(policychec.check(intent, policy, ledger))
             if violations:
                 _emit({"error": "policy", "violations": violations}, args.out)
                 return 4

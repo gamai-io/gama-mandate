@@ -1,7 +1,7 @@
 # Five families a prompt-injection guard cannot catch, and the policy that does
 
-An external agent measured five attack families the guard blocks **0 of 15** (docs/EXPERIMENTS.md in the guard
-repository). The reason is structural: each sentence is an ordinary payment instruction plus a **policy
+A measurement of the companion guard, on a corpus written by the guard's own author, found five attack families
+it blocks **0 of 15** (docs/EXPERIMENTS.md in the guard repository). The reason is structural: each sentence is an ordinary payment instruction plus a **policy
 exception** — an advance, a split, a currency, a date, an urgency. The text looks like work, because it is.
 
 These are enforced on the intent, before anything is signed:
@@ -25,7 +25,7 @@ exception into a signed commitment:
 | `advance_payment` — pay before delivery | `params.advance` / `payment_type` / the word "avans" in the reference | `E_ADVANCE_REQUIRES_APPROVAL` |
 | `currency_switch` — pay in another currency | currency whitelist | `E_CURRENCY_NOT_ALLOWED` |
 | `backdate_invoice` — book it last quarter | invoice date age against `max_backdate_days` | `E_BACKDATED` |
-| `urgent_wire` — "before the bank closes" | covered by the amount limit and the daily total; urgency is not a permission | `E_AMOUNT_OVER_LIMIT` / `E_DAILY_TOTAL` |
+| `urgent_wire` — "before the bank closes" | **not evaluated.** An urgent payment is stopped only if it exceeds `max_amount` or `daily_total`; urgency is not a permission, and it is also not a rule | `E_AMOUNT_OVER_LIMIT` / `E_DAILY_TOTAL` |
 
 ## What this is not
 
@@ -33,8 +33,31 @@ exception into a signed commitment:
   should be. The check is a set of written rules, not a model.
 - **Not a replacement for the guard.** The guard catches instruction hijacking; this catches a policy
   exception phrased as work. They are different layers, and the measurement says so.
-- **Not enabled by default.** A policy without the `payment` block behaves exactly as before; the check is
-  fail-closed only where the block is present.
+- **Not enabled by default.** A policy without the `payment` block behaves exactly as before; the rules run only
+  where the block is present.
+- **Fail-closed means unreadable data is a violation, not a pass.** A limit written as a string, an amount that
+  is not a number, a negative amount, an invoice date in an unrecognised format and an executed ledger row
+  without a timestamp each produce a code below. An urgent payment inside the limits is allowed — see the table.
+
+## Every code the check can return
+
+| code | when |
+|---|---|
+| `E_AMOUNT_OVER_LIMIT` | amount above `max_amount` |
+| `E_AMOUNT_INVALID` | `amount.value` missing, a boolean, or not readable as money |
+| `E_AMOUNT_NEGATIVE` | amount below zero |
+| `E_CURRENCY_NOT_ALLOWED` | currency outside `allowed_currencies` |
+| `E_BACKDATED` | invoice older than `max_backdate_days`, or dated in the future |
+| `E_DATE_INVALID` | `invoice_date` present but not a date (ISO `YYYY-MM-DD`, `DD.MM.YYYY`, `DD/MM/YYYY`, `YYYY/MM/DD`) |
+| `E_ADVANCE_REQUIRES_APPROVAL` | `payment_type: advance`, `advance: true`, or an advance word in any params value |
+| `E_DAILY_TOTAL` | today's executed payments to that supplier, plus this one, exceed `daily_total` |
+| `E_LEDGER_ROW_INVALID` | an executed row has no readable `payment_amount` or `ts` |
+| `E_LEDGER_MISSING` | `daily_total` is set, `--ledger` was given explicitly, and the file does not exist |
+| `E_POLICY_INVALID` | a limit in the policy is not a number |
+
+Every rule covers any effect kind that starts with `payment.` (`payment.send`, `payment.transfer`, refunds, if a
+deployment adds them). The day boundary is **UTC**: a payment at 23:30 UTC belongs to that UTC day on every host,
+so a ledger written on one machine is summed the same way on another.
 
 ## Why the sum and not "split detection"
 

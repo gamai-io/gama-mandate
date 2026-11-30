@@ -6,11 +6,12 @@ import json
 import os
 import sys
 
+from . import __version__ as _pkg_version
 from . import core
 
 SIGNERS = os.environ.get("MANDATE_SIGNERS", "trust/allowed_signers")
 LEDGER = os.environ.get("MANDATE_LEDGER", "ledger.jsonl")
-SERVER_INFO = {"name": "mandate", "version": "0.25.0"}
+SERVER_INFO = {"name": "mandate", "version": _pkg_version}
 
 TOOLS = [
     {
@@ -52,6 +53,19 @@ def _call(name: str, args: dict) -> dict:
     if name == "mandate_check":
         return core.check(args["intent"])
     if name == "mandate_propose":
+        # The CLI gate is not enough: an agent reaches this tool directly, and a policy exception must not
+        # become a signed commitment through the MCP door (external review, 2026-11-30).
+        from . import policychec
+        policy = core.load_policy(os.environ.get("MANDATE_POLICY") or None)
+        ledger_path = os.environ.get("MANDATE_LEDGER", LEDGER)
+        payment = (policy or {}).get("payment") or {}
+        if isinstance(payment, dict) and payment.get("daily_total") is not None \
+                and not os.path.exists(ledger_path):
+            return {"error": "policy", "violations": [{"code": "E_LEDGER_MISSING",
+                                                       "detail": "%s does not exist" % ledger_path}]}
+        violations = policychec.check(args["intent"], policy, core.read_ledger(ledger_path))
+        if violations:
+            return {"error": "policy", "violations": violations}
         return core.propose(args["intent"])
     if name == "mandate_redeem":
         return core.redeem(args["intent"], args["grant"], SIGNERS, LEDGER)

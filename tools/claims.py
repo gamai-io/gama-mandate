@@ -31,6 +31,10 @@ ANCHORS = [
     ("docs/PROCUREMENT_ANSWERS.md", r"`gama-mandate` (?P<v>\d+\.\d+\.\d+)", "product line"),
     ("docs/REFERENCE_ARCHITECTURE.md", r"`gama-mandate` (?P<v>\d+\.\d+\.\d+)", "status line"),
     ("CHANGELOG.md", r"## (?P<v>\d+\.\d+\.\d+) [—-]", "release section"),
+    # shipped documents that a supplier questionnaire reads; they drifted to 1.0.33 while the package was
+    # 1.0.45 and this gate said "consistent" (external review, 2026-11-30)
+    ("docs/QUESTIONNAIRE.md", r"gama-mandate (?P<v>\d+\.\d+\.\d+)", "questionnaire header"),
+    ("docs/SUPPLY_CHAIN.md", r"\| `?gama-mandate`? \| (?P<v>\d+\.\d+\.\d+)", "supply-chain table"),
 ]
 
 CLAIMS_FILE = "CLAIMS.md"

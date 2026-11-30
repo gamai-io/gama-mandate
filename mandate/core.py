@@ -767,7 +767,7 @@ def build_receipt(intent: dict, grant_core: dict, commitment: str,
     authorised it. An adapter that merely watched the call must say
     `observed`, and an agent that reports itself must say `self_reported`.
     """
-    return {
+    body = {
         "v": VERSION,
         "type": "receipt",
         "proposal_id": proposal_id(intent),
@@ -783,6 +783,16 @@ def build_receipt(intent: dict, grant_core: dict, commitment: str,
         "ts": int(time.time() if ts is None else ts),
         "render": render(intent),
     }
+    # A daily total is only a total if the ledger says what each payment was. The receipt carries the two
+    # fields the policy check sums, so `E_DAILY_TOTAL` works on receipts this package wrote instead of only on
+    # a test fixture (found by an external review, 2026-11-30).
+    effect = intent.get("effect") or {}
+    if str(effect.get("kind") or "").startswith("payment."):
+        value = (effect.get("amount") or {}).get("value")
+        body["payment_target"] = str(effect.get("target") or "")
+        body["payment_amount"] = (float(value) if isinstance(value, (int, float))
+                                  and not isinstance(value, bool) else None)
+    return body
 
 
 def enforce_new_payee(intent: dict, policy: dict, ledger_path: str) -> None:
