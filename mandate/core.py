@@ -419,7 +419,8 @@ def build_grant_core(commitment: str, approver: str, max_uses: int = 1,
                      audience: str = "", policy_fingerprint: str = "",
                      commitment_alg: str = "", commitment_salt: str = "",
                      approver_identity: dict | None = None,
-                     display_hash: str = "") -> dict:
+                     display_hash: str = "",
+                     confirmation: dict | None = None) -> dict:
     now = int(time.time())
     body = {
         "v": VERSION,
@@ -439,6 +440,10 @@ def build_grant_core(commitment: str, approver: str, max_uses: int = 1,
     if approver_identity:
         # inside the signed core: an agent cannot add an identity after the approver signed
         body["approver_identity"] = approver_identity
+    if confirmation:
+        # the second-channel confirmation travels inside the signed core: the code is derived from the
+        # commitment, so it cannot be moved to another effect
+        body["confirmation"] = dict(confirmation)
     if display_hash:
         # what the approver was *shown*, hashed, inside the signature: A5 in the benchmark is exactly the case
         # where the approver saw a different amount than the one executed
@@ -690,6 +695,15 @@ def verify_authorization(intent: dict, grant_obj: dict, signers_path: str,
         raise CommitmentMismatch("grant commitment does not match intent")
     if grant_core.get("render_hash") != render_hash(intent):
         raise CommitmentMismatch("grant render hash does not match intent")
+    confirmation = grant_core.get("confirmation")
+    _spec_here = (policy_obj.get("effects") or {}).get(str(intent["effect"]["kind"])) or {}
+    needed = bool(_spec_here.get("require_confirmation")) if isinstance(_spec_here, dict) else False
+    if needed and not confirmation:
+        raise GrantInvalid("policy requires a second-channel confirmation; the grant carries none")
+    if confirmation:
+        from . import confirm as _confirm
+        if not _confirm.matches(confirmation, grant_core.get("commitment") or ""):
+            raise CommitmentMismatch("the confirmation code does not belong to this commitment")
     if grant_core.get("display_hash"):
         shown = sha256(str(render(intent).get("summary") or ""))
         if grant_core["display_hash"] != shown:

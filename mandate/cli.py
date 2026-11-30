@@ -462,6 +462,10 @@ def main(argv=None) -> int:
     p_check = sub.add_parser("check")
     p_check.add_argument("--intent", required=True)
 
+    p_conf = sub.add_parser("confirm",
+                           help="check the code a human typed back against the grant's confirmation")
+    p_conf.add_argument("--grant", required=True)
+    p_conf.add_argument("--code", required=True)
     p_prop = sub.add_parser("propose")
     p_prop.add_argument("--ledger", default=None,
                         help="ledger used for the daily-total check (default ledger.jsonl)")
@@ -471,6 +475,8 @@ def main(argv=None) -> int:
                         help="salted commitment (sha256-jcs-salt-v1): salt travels in the grant")
 
     p_grant = sub.add_parser("grant")
+    p_grant.add_argument("--confirmation-channel", default=None,
+                         help="add a second-channel confirmation (sms, call, app) bound to the commitment")
     p_grant.add_argument("--proposal", required=True)
     p_grant.add_argument("--approver", required=True)
     p_grant.add_argument("--key", required=True)
@@ -1309,6 +1315,14 @@ def main(argv=None) -> int:
                        "approver must differ from the agent that proposed the effect",
                        "detail": sod["detail"]}, None)
                 return 3
+            _confirmation = None
+            if getattr(args, "confirmation_channel", None):
+                # the code is derived from the commitment and signed with the approver's key; a second channel
+                # carries it to the human, and `mandate confirm` checks what was typed back
+                from . import confirm as _confirm
+                _confirmation = _confirm.sign_confirmation(
+                    _confirm.build(commitment, args.approver, args.confirmation_channel),
+                    args.key)
             grant_core = core.build_grant_core(
                 commitment, args.approver, ttl_s=args.ttl,
                 render_hash=rhash,
@@ -1316,9 +1330,26 @@ def main(argv=None) -> int:
                 audience=args.audience,
                 policy_fingerprint=core.policy_digest(core.load_policy(args.policy)),
                 commitment_alg=_alg, commitment_salt=_salt,
-                approver_identity=_identity)
+                approver_identity=_identity,
+                confirmation=_confirmation)
             _emit(core.make_grant(grant_core, args.key), args.out)
             return 0
+
+        if args.cmd == "confirm":
+            from . import confirm as _confirm
+            grant_obj = _read(args.grant)
+            grant_core = (grant_obj or {}).get("grant") or {}
+            confirmation = grant_core.get("confirmation")
+            if not confirmation:
+                _emit({"error": "NoConfirmation", "message": "the grant carries no confirmation"}, None)
+                return 4
+            ok = _confirm.matches(confirmation, str(grant_core.get("commitment") or ""))
+            same = (str(confirmation.get("code") or "") == str(args.code or ""))
+            _emit({"confirmation": "ok" if (ok and same) else "mismatch",
+                   "binding_ok": ok, "code_matches": same,
+                   "channel": confirmation.get("channel"),
+                   "expected_digits": len(str(confirmation.get("code") or ""))}, None)
+            return 0 if (ok and same) else 4
 
         if args.cmd == "redeem":
             _pol = core.load_policy(args.policy) or {}

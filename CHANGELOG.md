@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.50 — 2026-11-30
+
+### A second channel, because a signed display is not a seen display
+`mandate confirm` adds a confirmation bound to the commitment: the code is `sha256(domain || commitment)` reduced to
+six digits, it travels inside the signed grant core, and `mandate confirm --grant --code` exits 4 unless the code a
+human typed back is the code of **that** commitment. A policy can require it
+(`effects.<kind>.require_confirmation: true`); a grant without one is then refused.
+
+This is the in-product answer to the benchmark's A11 (`approval_channel_compromised`): a trojan that draws an
+overlay can show one amount and let another be signed, and no field inside the record detects it. The confirmation
+removes the single-device assumption; it does not remove the threat, and `docs/CONFIRMATION.md` says so.
+
+7 tests (`tests/test_confirmation.py`), including the CLI flow end to end.
+
 ## 1.0.49 — 2026-11-30
 
 ### A duplicate caught by identity, not by a day sum
