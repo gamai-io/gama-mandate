@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.51 — 2026-11-30 (release fix)
+
+- 1.0.50 was tagged and never published: the tag pointed at the commit before a lint fix, so the build job failed on
+  an unsorted import in the new module. This release carries the confirmation feature with lint clean.
+
 ## 1.0.50 — 2026-11-30
 
 ### A second channel, because a signed display is not a seen display
