@@ -1,4 +1,4 @@
-# Supplier questionnaire answers — gama-mandate 1.0.47
+# Supplier questionnaire answers — gama-mandate 1.0.48
 
 Generated 2026-11-30 from the shipped data (`mandate answers`). Every row names the artefact behind it; the gaps are listed, not implied.
 
@@ -32,7 +32,7 @@ Generated 2026-11-30 from the shipped data (`mandate answers`). Every row names 
 
 | package | latest | attestation | files |
 |---|---|---|---|
-| `gama-mandate` | 1.0.47 | **ok** | 2/2 |
+| `gama-mandate` | 1.0.48 | **ok** | 2/2 |
 | `sigil-profile` | 0.22.10 | **ok** | 2/2 |
 | `gamai-plugins` | 0.2.16 | **ok** | 2/2 |
 | `gamai-tripwire` | 0.9.4 | **ok** | 2/2 |

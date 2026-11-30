@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.48 — 2026-11-30 (release fix)
+
+- 1.0.47 was tagged and never published: README and CLAIMS said "1031 tests" where the gate counts 1036 collected
+  (1031 pass + 5 skip), so the claims job refused the build. Numbers corrected; no code change. The A5/A10 work is
+  in this release.
+
 ## 1.0.47 — 2026-11-30
 
 ### The two authorisation failures a text gate cannot reach, closed where they live

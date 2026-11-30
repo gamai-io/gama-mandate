@@ -4,7 +4,7 @@ Pre-filled answers to the questions a bank's security/procurement process asks.
 Every "no" is a real gap with a plan; a questionnaire that answers "yes" to
 everything is the first thing a reviewer distrusts.
 
-Product: `gama-mandate` 1.0.47 and the four companion packages (`gamai-trust`,
+Product: `gama-mandate` 1.0.48 and the four companion packages (`gamai-trust`,
 `gamai-guard`, `gamai-plugins`, `gama-l`). Vendor: GAMA TRADE d.o.o. / gamAI,
 Usora, Bosnia and Herzegovina.
 
@@ -130,12 +130,12 @@ package.
 Check it without trusting us — the command does the same thing:
 
 ```bash
-mandate provenance --version 1.0.47 --text
-# gama-mandate 1.0.47: 2/2 files attested
-#   gama_mandate-1.0.47-py3-none-any.whl   yes <- GitHub gamai-io/mandate release.yml
+mandate provenance --version 1.0.48 --text
+# gama-mandate 1.0.48: 2/2 files attested
+#   gama_mandate-1.0.48-py3-none-any.whl   yes <- GitHub gamai-io/mandate release.yml
 
 curl -s -o /dev/null -w "%{http_code}\n" \
-  https://pypi.org/integrity/gama-mandate/1.0.47/\
-gama_mandate-1.0.47-py3-none-any.whl/provenance    # 200 = attested by CI/OIDC
+  https://pypi.org/integrity/gama-mandate/1.0.48/\
+gama_mandate-1.0.48-py3-none-any.whl/provenance    # 200 = attested by CI/OIDC
 gama_mandate-1.0.6-py3-none-any.whl/provenance     # 404 = token upload, cannot be repaired
 ```
