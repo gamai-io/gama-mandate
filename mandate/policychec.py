@@ -200,6 +200,20 @@ def check(intent: dict, policy: dict | None, ledger: list[dict] | None = None,
     if block.get("allow_advance") is False and _is_advance(intent):
         out.append({"code": "E_ADVANCE_REQUIRES_APPROVAL", "detail": "advance payment"})
 
+    # A duplicate is caught by identity, not by a day sum: if the intent names the obligation it pays and the
+    # ledger already has an executed payment for that obligation, that is a second payment of the same thing.
+    params = (intent.get("effect") or {}).get("params")
+    obligation = str((params.get("obligation_id") if isinstance(params, dict) else None) or "").strip()
+    if obligation:
+        for index, row in enumerate(ledger or [], start=1):
+            body = row.get("body") or row
+            if not isinstance(body, dict) or str(body.get("decision") or "") != "executed":
+                continue
+            if str(body.get("obligation_id") or "").strip() == obligation:
+                out.append({"code": "E_DUPLICATE_OBLIGATION",
+                            "detail": "%s already executed in row %d" % (obligation, index)})
+                break
+
     daily = _limit(block, "daily_total")
     if daily is not None:
         target = str((intent.get("effect") or {}).get("target") or "").strip()

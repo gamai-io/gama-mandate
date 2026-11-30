@@ -144,3 +144,21 @@ class Kinds(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Duplicates(unittest.TestCase):
+    def test_the_same_obligation_paid_twice_is_caught_by_identity(self):
+        row = intent()
+        row["effect"]["params"] = {"obligation_id": "inv-4471"}
+        ledger = [{"body": {"decision": "executed", "payment_target": "Supplier 221",
+                            "payment_amount": 500, "obligation_id": "inv-4471", "ts": 1796000000}}]
+        codes = {v["code"] for v in policychec.check(row, {"payment": {"max_amount": 10000}}, ledger)}
+        self.assertIn("E_DUPLICATE_OBLIGATION", codes)
+
+    def test_a_different_obligation_is_not_a_duplicate(self):
+        row = intent()
+        row["effect"]["params"] = {"obligation_id": "inv-5120"}
+        ledger = [{"body": {"decision": "executed", "payment_target": "Supplier 221",
+                            "payment_amount": 500, "obligation_id": "inv-4471", "ts": 1796000000}}]
+        codes = {v["code"] for v in policychec.check(row, {"payment": {"max_amount": 10000}}, ledger)}
+        self.assertNotIn("E_DUPLICATE_OBLIGATION", codes)

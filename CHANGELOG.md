@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.49 — 2026-11-30
+
+### A duplicate caught by identity, not by a day sum
+The benchmark's remaining misses included A3: the second payment of the *same obligation* was only caught when the
+day total happened to cross the limit. `policychec` now compares `params.obligation_id` with the ledger and returns
+`E_DUPLICATE_OBLIGATION`, so a replay is a duplicate by identity. Two tests; optional field, so nothing changes for
+intents that do not name an obligation.
+
 ## 1.0.48 — 2026-11-30 (release fix)
 
 - 1.0.47 was tagged and never published: README and CLAIMS said "1031 tests" where the gate counts 1036 collected

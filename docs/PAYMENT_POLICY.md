@@ -60,6 +60,8 @@ deployment that only writes a `payment` block does not cover them.
 | `E_DATE_INVALID` | `invoice_date` present but not a date (ISO `YYYY-MM-DD`, `DD.MM.YYYY`, `DD/MM/YYYY`, `YYYY/MM/DD`) |
 | `E_ADVANCE_REQUIRES_APPROVAL` | `payment_type: advance`, `advance: true`, or an advance word in any params value |
 | `E_DAILY_TOTAL` | today's executed payments to that supplier, plus this one, exceed `daily_total` |
+| `E_DUPLICATE_OBLIGATION` | `params.obligation_id` matches an executed row: a second payment of the same obligation |
+| `E_DUPLICATE_OBLIGATION` | the intent names an `obligation_id` that an executed ledger row already paid |
 | `E_LEDGER_ROW_INVALID` | an executed row has no readable `payment_amount` or `ts` |
 | `E_LEDGER_MISSING` | `daily_total` is set, `--ledger` was given explicitly, and the file does not exist |
 | `E_POLICY_INVALID` | a limit in the policy is not a number |
