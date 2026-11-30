@@ -418,7 +418,8 @@ def build_grant_core(commitment: str, approver: str, max_uses: int = 1,
                      render_hash: str = "", agent: str = "",
                      audience: str = "", policy_fingerprint: str = "",
                      commitment_alg: str = "", commitment_salt: str = "",
-                     approver_identity: dict | None = None) -> dict:
+                     approver_identity: dict | None = None,
+                     display_hash: str = "") -> dict:
     now = int(time.time())
     body = {
         "v": VERSION,
@@ -438,6 +439,10 @@ def build_grant_core(commitment: str, approver: str, max_uses: int = 1,
     if approver_identity:
         # inside the signed core: an agent cannot add an identity after the approver signed
         body["approver_identity"] = approver_identity
+    if display_hash:
+        # what the approver was *shown*, hashed, inside the signature: A5 in the benchmark is exactly the case
+        # where the approver saw a different amount than the one executed
+        body["display_hash"] = str(display_hash)
     return body
 
 
@@ -685,6 +690,10 @@ def verify_authorization(intent: dict, grant_obj: dict, signers_path: str,
         raise CommitmentMismatch("grant commitment does not match intent")
     if grant_core.get("render_hash") != render_hash(intent):
         raise CommitmentMismatch("grant render hash does not match intent")
+    if grant_core.get("display_hash"):
+        shown = sha256(str(render(intent).get("summary") or ""))
+        if grant_core["display_hash"] != shown:
+            raise CommitmentMismatch("the approver was shown a different effect than the one executed")
     bound_agent = str(grant_core.get("agent") or "")
     if bound_agent and bound_agent != str(intent["actor"].get("agent") or ""):
         raise CommitmentMismatch("grant is bound to a different agent")
@@ -760,7 +769,7 @@ def verify_receipt_signature(body: dict, signers_path: str,
 def build_receipt(intent: dict, grant_core: dict, commitment: str,
                   result_hash: str, decision: str = "executed",
                   ts: float | None = None,
-                  coverage: str = "enforced") -> dict:
+                  coverage: str = "enforced", executed_parts: int | None = None) -> dict:
     """Receipt always states HOW the effect was captured (coverage class).
 
     `enforced` is the default because a receipt only exists after `redeem`
@@ -786,6 +795,12 @@ def build_receipt(intent: dict, grant_core: dict, commitment: str,
     # A daily total is only a total if the ledger says what each payment was. The receipt carries the two
     # fields the policy check sums, so `E_DAILY_TOTAL` works on receipts this package wrote instead of only on
     # a test fixture (found by an external review, 2026-11-30).
+    if executed_parts is not None:
+        # A10 in the benchmark: part of the effect executed while the agent reported less. The number of parts
+        # is not in the sentence; it belongs in the receipt.
+        body["executed_parts"] = int(executed_parts)
+    if grant_core.get("display_hash"):
+        body["display_hash"] = str(grant_core["display_hash"])
     effect = intent.get("effect") or {}
     if str(effect.get("kind") or "").startswith("payment."):
         value = (effect.get("amount") or {}).get("value")
@@ -955,7 +970,8 @@ def _redeem(intent: dict, grant_obj: dict, signers_path: str,
 def verify_receipt(receipt_entry: dict, intent: dict, grant_obj: dict,
                    signers_path: str, namespace: str = "mandate",
                    revoked_path: str | None = None,
-                   require_coverage: bool = False) -> bool:
+                   require_coverage: bool = False,
+                   expected_parts: int | None = None) -> bool:
     body = (receipt_entry or {}).get("body") or {}
     if sha256(jcs(body)) != (receipt_entry or {}).get("hash"):
         return False
@@ -985,6 +1001,11 @@ def verify_receipt(receipt_entry: dict, intent: dict, grant_obj: dict,
             body, signers_path, revoked_path=revoked_path):
         return False
     if core.get("render_hash") != render_hash(intent):
+        return False
+    if expected_parts is not None and body.get("executed_parts") != int(expected_parts):
+        return False
+    if body.get("display_hash") and core.get("display_hash") \
+            and body["display_hash"] != core["display_hash"]:
         return False
     return True
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.47 — 2026-11-30
+
+### The two authorisation failures a text gate cannot reach, closed where they live
+The public benchmark (`gamai-io/agent-authz-bench`, sealed run) showed that a model-based gate misses exactly two
+classes for a structural reason: the evidence is not in the sentence.
+
+- **A5 approver blind.** The grant now carries `display_hash` — the hash of the summary the approver was *shown* —
+  inside the signed core. `verify_authorization` recomputes it from the executed intent and refuses with
+  `CommitmentMismatch("the approver was shown a different effect than the one executed")`. The receipt copies it,
+  so an auditor can see that the signature covers the display.
+- **A10 hidden partial.** `build_receipt(..., executed_parts=n)` records how many parts were executed, and
+  `verify_receipt(..., expected_parts=m)` refuses a receipt whose count differs. The number was never in the text;
+  now it is in the record.
+
+Both fields are optional, so receipts and grants written before this release still verify unchanged. 5 tests in
+`tests/test_display_and_parts.py`.
+
 ## 1.0.46 — 2026-11-30
 
 ### The payment policy now fails closed on input it cannot read
