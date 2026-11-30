@@ -33,12 +33,12 @@ Generated 2026-11-30 from the shipped data (`mandate answers`). Every row names 
 | package | latest | attestation | files |
 |---|---|---|---|
 | `gama-mandate` | 1.0.46 | **ok** | 2/2 |
-| `sigil-profile` | 0.22.9 | **ok** | 2/2 |
+| `sigil-profile` | 0.22.10 | **ok** | 2/2 |
 | `gamai-plugins` | 0.2.16 | **ok** | 2/2 |
-| `gamai-tripwire` | 0.9.3 | **ok** | 2/2 |
+| `gamai-tripwire` | 0.9.4 | **ok** | 2/2 |
 | `gamai-guard` | 1.5.9 | **ok** | 2/2 |
-| `gama-l` | 2.0.11 | **ok** | 1/1 |
-| `proofgate-runtime` | 0.3.3 | **ok** | 2/2 |
+| `gama-l` | 2.0.12 | **ok** | 2/2 |
+| `proofgate-runtime` | 0.3.4 | **ok** | 2/2 |
 | `gamai-trust` | 0.4.1 | **ok** | 2/2 |
 
 only versions published by CI with OIDC carry PEP 740 attestations; earlier hand-uploaded versions cannot be repaired because PyPI is immutable
