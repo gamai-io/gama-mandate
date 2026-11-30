@@ -38,8 +38,8 @@ Generated 2026-11-30 from the shipped data (`mandate answers`). Every row names 
 | `gamai-tripwire` | 0.9.4 | **ok** | 2/2 |
 | `gamai-guard` | 1.5.14 | **ok** | 2/2 |
 | `gama-l` | 2.0.12 | **ok** | 2/2 |
-| `proofgate-runtime` | 0.3.6 | **ok** | 2/2 |
-| `gamai-trust` | 0.4.1 | **ok** | 2/2 |
+| `proofgate-runtime` | 0.3.8 | **ok** | 2/2 |
+| `gamai-trust` | 0.4.2 | **ok** | 2/2 |
 
 only versions published by CI with OIDC carry PEP 740 attestations; earlier hand-uploaded versions cannot be repaired because PyPI is immutable
 
