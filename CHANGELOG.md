@@ -106,7 +106,7 @@ reported "consistent". Both are version anchors now.
   `max_backdate_days` and `allow_advance`. `mandate propose` evaluates it and exits **4** with the violation
   codes, so an agent cannot turn a policy exception into a signed commitment.
 - The list comes from measurement, not imagination: an external agent ran a 900-attack corpus against the
-  companion guard and found five families blocked **0 of 15** — advance payment, invoice splitting, currency
+  companion guard and found five of seven families blocked **0 of 15** — advance payment, invoice splitting, currency
   switch, backdating, urgent wire. The sentences are ordinary payment instructions plus a policy exception,
   which is why the fix is a rule and not a classifier (`docs/PAYMENT_POLICY.md`).
 - **Not enabled by default**: a policy without the block behaves exactly as before.

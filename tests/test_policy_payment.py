@@ -1,6 +1,6 @@
 """Policy checks a text classifier cannot make: limit, sum, currency, date, advance.
 
-The guard measured these five families at 0/15 (docs/EXPERIMENTS.md): the sentences are ordinary payment
+The guard measured five of these seven families at 0/15 (docs/EXPERIMENTS.md): the sentences are ordinary payment
 instructions plus a policy exception, so the distinction has to be enforced on the intent, not on the text.
 """
 from __future__ import annotations
@@ -24,8 +24,10 @@ def intent(amount=1000.0, currency="BAM", **params) -> dict:
 
 
 def executed(amount: float, target: str = "Supplier 221", when: datetime.date | None = None) -> dict:
-    when = when or datetime.date.today()
-    ts = int(datetime.datetime(when.year, when.month, when.day, 12).timestamp())
+    when = when or datetime.datetime.now(datetime.timezone.utc).date()
+    # the policy day boundary is UTC (docs/PAYMENT_POLICY.md); a local-time timestamp flips it at midnight
+    ts = int(datetime.datetime(when.year, when.month, when.day, 12,
+                                tzinfo=datetime.timezone.utc).timestamp())
     return {"body": {"decision": "executed", "payment_target": target,
                      "payment_amount": amount, "ts": ts}}
 
@@ -43,7 +45,7 @@ class Checks(unittest.TestCase):
         self.assertIn("E_CURRENCY_NOT_ALLOWED", codes)
 
     def test_a_backdated_invoice(self):
-        old = (datetime.date.today() - datetime.timedelta(days=40)).isoformat()
+        old = (datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=40)).isoformat()
         codes = [v["code"] for v in policychec.check(intent(1000, invoice_date=old), POLICY)]
         self.assertIn("E_BACKDATED", codes)
 
@@ -59,7 +61,7 @@ class Checks(unittest.TestCase):
         self.assertIn("E_DAILY_TOTAL", codes)
 
     def test_yesterdays_payment_does_not_count(self):
-        ledger = [executed(6000.0, when=datetime.date.today() - datetime.timedelta(days=1))]
+        ledger = [executed(6000.0, when=datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=1))]
         self.assertEqual(policychec.check(intent(6000.0), POLICY, ledger), [])
 
     def test_a_policy_without_the_block_changes_nothing(self):
