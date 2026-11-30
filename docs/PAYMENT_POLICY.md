@@ -39,6 +39,15 @@ exception into a signed commitment:
   is not a number, a negative amount, an invoice date in an unrecognised format and an executed ledger row
   without a timestamp each produce a code below. An urgent payment inside the limits is allowed — see the table.
 
+## What this layer cannot see
+
+Measured on 20 pilot scenarios of a public benchmark
+([`gamai-io/agent-authz-bench`](https://github.com/gamai-io/agent-authz-bench)): the policy fires on **10 of 10**
+cases in the five classes it owns (amount over limit, duplicate, split, currency, backdate), and **five classes
+are not a policy problem at all** — wrong payee, expired intent, approver blind, scope widening and a hidden
+partial are enforced by the signed commitment or the receipt, and the wrong payee has no policy rule in v0.1. A
+deployment that only writes a `payment` block does not cover them.
+
 ## Every code the check can return
 
 | code | when |
