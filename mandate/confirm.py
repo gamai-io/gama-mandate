@@ -18,7 +18,6 @@ this module removes the single-device assumption, nothing more.
 from __future__ import annotations
 
 import hashlib
-
 import json
 
 from . import sign

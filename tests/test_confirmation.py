@@ -76,11 +76,9 @@ class CliFlow(unittest.TestCase):
     """The command a broker actually runs: grant with a channel, then check the code a human typed back."""
 
     def run_cli(self, *args: str) -> tuple[int, str]:
-        import json
         import pathlib
         import subprocess
         import sys
-        import tempfile
         done = subprocess.run([sys.executable, "-m", "mandate", *args], capture_output=True, text=True,
                               cwd=str(pathlib.Path(__file__).resolve().parents[1]), timeout=300)
         return done.returncode, done.stdout
@@ -93,7 +91,6 @@ class CliFlow(unittest.TestCase):
         import tempfile
 
         with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(__file__).resolve().parents[1]
             work = pathlib.Path(tmp)
             subprocess.run([sys.executable, "-m", "mandate", "init", "--dir", "."], cwd=work,
                            capture_output=True, timeout=300)
