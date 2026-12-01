@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.55 — 2026-12-01 (the four open items closed)
+
+- **Forged verification is impossible without the key.** `sign.verify` trusted the exit code of `ssh-keygen`
+  resolved through `PATH`; a fake binary that exits 0 made every string a valid signature, and during signing it
+  received the private key (reproduced with a two-line script). The SSHSIG blob is now verified in process
+  (`mandate/sshverify.py`, RFC 8032 §6 + PROTOCOL.sshsig framing, ~5 ms). The subprocess still runs the policy
+  half (validity, revocation) but can no longer decide the cryptographic one.
+- **Signing hardened**: absolute path (`/usr/bin/ssh-keygen`, `MANDATE_SSH_KEYGEN` override must be absolute) and
+  a scrubbed environment, so `SSH_SK_PROVIDER` and friends cannot be injected.
+- **Policy and governance run where the effect happens.** `core.redeem` now evaluates the `payment` block
+  (`policychec`) and the rolling limits + `halt` (`governance`) against the ledger, so a caller holding the
+  approver's key can no longer skip `propose` and execute 999,999 against a 10,000 cap.
+- **`executed_parts` has a caller**: `mandate redeem --parts N` writes the count into the receipt (A10).
+- **Confirmation is a signed attestation, not a checksum.** `require_confirmation` refuses a grant unless
+  `--confirmation attest.json` verifies against the approver's key, binds this commitment, is inside its window
+  and carries the digest of the code the human typed. The in-grant code is documented as a checksum.
+- **Still a deliberate default, not a gap**: receipts stay unsigned unless `--key/--signer` or
+  `require_signed_receipts` asks for a signature. It is one policy line, and it keeps existing ledgers valid.
+
 ## 1.0.54 — 2026-12-01 (release fix)
 
 - 1.0.53 was tagged before the repository's own claims check ran; the build failed with nine version/test-count

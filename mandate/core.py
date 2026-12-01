@@ -677,7 +677,8 @@ def verify_authorization(intent: dict, grant_obj: dict, signers_path: str,
                          policy: dict | None = None,
                          audience: str | None = None,
                          require_audience: bool = False,
-                         revoked_path: str | None = None) -> dict:
+                         revoked_path: str | None = None,
+                         confirmation_attestation: dict | None = None) -> dict:
     intent = normalize_intent(intent)
     policy_obj = policy if isinstance(policy, dict) else load_policy()
     decision = check(intent, policy_obj)
@@ -708,8 +709,15 @@ def verify_authorization(intent: dict, grant_obj: dict, signers_path: str,
     confirmation = grant_core.get("confirmation")
     _spec_here = (policy_obj.get("effects") or {}).get(str(intent["effect"]["kind"])) or {}
     needed = bool(_spec_here.get("require_confirmation")) if isinstance(_spec_here, dict) else False
-    if needed and not confirmation:
-        raise GrantInvalid("policy requires a second-channel confirmation; the grant carries none")
+    if needed:
+        # CONFIRMATION_ATTESTATION_V1 (2026-12-01): `require_confirmation` used to be satisfied by a checksum
+        # inside the grant — a public function of the commitment, which the issuer can compute. It now requires
+        # an attestation signed by the approver's key over this commitment, supplied at redemption.
+        from . import confirm as _confirm
+        ok, why = _confirm.verify_attestation(confirmation_attestation or {}, signers_path,
+                                              str(grant_core.get("commitment") or ""), now)
+        if not ok:
+            raise GrantInvalid("confirmation attestation: %s" % why)
     if confirmation:
         from . import confirm as _confirm
         if not _confirm.matches(confirmation, grant_core.get("commitment") or ""):
@@ -878,13 +886,16 @@ def redeem(intent: dict, grant_obj: dict, signers_path: str,
            signer_cmd: str | None = None, observe: bool = False,
            instruction_store: str = "",
            coverage: str | None = None,
-           require_coverage: str | None = None) -> dict:
+           require_coverage: str | None = None,
+           confirmation_attestation: dict | None = None,
+           executed_parts: int | None = None) -> dict:
     """Redeem a grant; any refusal is written to the ledger before it is raised."""
     try:
         return _redeem(intent, grant_obj, signers_path, ledger_path, namespace,
                        allow_self, now, claim, policy, audience, require_audience,
                        revoked_path, sign_key, signer, signer_cmd, observe,
-                       instruction_store, coverage, require_coverage)
+                       instruction_store, coverage, require_coverage, confirmation_attestation,
+                       executed_parts)
     except MandateError as exc:
         _record_refusal(ledger_path, intent if isinstance(intent, dict) else {},
                         exc, grant_obj)
@@ -931,10 +942,13 @@ def _redeem(intent: dict, grant_obj: dict, signers_path: str,
            signer_cmd: str | None = None, observe: bool = False,
            instruction_store: str = "",
            coverage: str | None = None,
-           require_coverage: str | None = None) -> dict:
+           require_coverage: str | None = None,
+           confirmation_attestation: dict | None = None,
+           executed_parts: int | None = None) -> dict:
     verified = verify_authorization(
         intent, grant_obj, signers_path, namespace, allow_self, now, policy,
-        audience, require_audience, revoked_path)
+        audience, require_audience, revoked_path,
+        confirmation_attestation=confirmation_attestation)
     intent = verified["intent"]
     grant_core = verified["grant"]
     enforce_new_payee(intent, policy if isinstance(policy, dict) else load_policy(),
@@ -960,10 +974,33 @@ def _redeem(intent: dict, grant_obj: dict, signers_path: str,
             raise PolicyDenied(
                 "coverage %s is weaker than the policy minimum %s for this effect"
                 % (cov, need_n))
+    # POLICY_AT_REDEEM_V1 (2026-12-01): the payment block used to be evaluated only in `mandate propose` and the
+    # MCP propose tool, so a caller holding the approver's key could skip propose and execute 999,999 against a
+    # 10,000 limit (reproduced by an external red-team review). The same check now runs where the effect happens.
+    if policy is not None:
+        from . import governance as _governance, policychec as _policychec
+        violations = _policychec.check(intent, policy, read_ledger(ledger_path))
+        if violations:
+            raise PolicyDenied("policy: %s" % ", ".join(
+                "%s (%s)" % (v["code"], v.get("detail", "")) for v in violations))
+        # GOVERNANCE_AT_REDEEM_V1: `halt` and the rolling window limits were enforced in the CLI and the broker
+        # only, i.e. in callers; a library caller walked past both. They are read from the ledger here.
+        limits = dict(_governance.DEFAULTS)
+        block = (policy or {}).get("limits") if isinstance(policy, dict) else None
+        if isinstance(block, dict):
+            limits.update({k: block[k] for k in _governance.DEFAULTS if k in block})
+        effect = intent.get("effect") or {}
+        value = (effect.get("amount") or {}).get("value")
+        pending = ({"value": float(value), "currency": str((effect.get("amount") or {}).get("currency") or "")}
+                   if isinstance(value, (int, float)) and not isinstance(value, bool) else None)
+        gov = _governance.check(ledger_path, limits, pending=pending)
+        if not gov.get("allow"):
+            raise PolicyDenied("governance: %s" % (gov.get("code") or "denied"))
+
     receipt = build_receipt(intent, grant_core, verified["commitment"],
                             sha256(jcs(intent)), ts=verified["moment"],
                             decision="observe" if observe else "executed",
-                            coverage=cov)
+                            coverage=cov, executed_parts=executed_parts)
     receipt["taint"] = taint_report(intent)
     if policy is not None:
         receipt["policy_digest"] = policy_digest(policy)

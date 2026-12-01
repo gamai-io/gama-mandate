@@ -466,6 +466,10 @@ def main(argv=None) -> int:
                            help="check the code a human typed back against the grant's confirmation")
     p_conf.add_argument("--grant", required=True)
     p_conf.add_argument("--code", required=True)
+    p_conf.add_argument("--key", default=None,
+                        help="approver's private key: sign an attestation with --attest-out")
+    p_conf.add_argument("--attest-out", dest="attest_out", default=None,
+                        help="write a signed confirmation attestation (requires --key)")
     p_prop = sub.add_parser("propose")
     p_prop.add_argument("--ledger", default=None,
                         help="ledger used for the daily-total check (default ledger.jsonl)")
@@ -506,6 +510,11 @@ def main(argv=None) -> int:
                           help="record what would happen without spending the grant")
     p_redeem.add_argument("--signer-cmd", dest="signer_cmd", default=None,
                           help="external HSM/KMS adapter that prints {sig, signer}")
+    p_redeem.add_argument("--parts", type=int, default=None,
+                          help="how many parts of the effect executed (A10 hidden partial)")
+    p_redeem.add_argument("--confirmation", default=None,
+                          help="signed confirmation attestation (required by a "
+                               "require_confirmation policy)")
 
     p_halt = sub.add_parser("halt")
     p_halt.add_argument("--reason", required=True)
@@ -1346,10 +1355,23 @@ def main(argv=None) -> int:
                 return 4
             ok = _confirm.matches(confirmation, str(grant_core.get("commitment") or ""))
             same = (str(confirmation.get("code") or "") == str(args.code or ""))
-            _emit({"confirmation": "ok" if (ok and same) else "mismatch",
-                   "binding_ok": ok, "code_matches": same,
-                   "channel": confirmation.get("channel"),
-                   "expected_digits": len(str(confirmation.get("code") or ""))}, None)
+            result = {"confirmation": "ok" if (ok and same) else "mismatch",
+                      "binding_ok": ok, "code_matches": same,
+                      "channel": confirmation.get("channel"),
+                      "expected_digits": len(str(confirmation.get("code") or ""))}
+            if getattr(args, "attest_out", None):
+                # CONFIRMATION_ATTESTATION_V1: the value that actually proves a human with a key approved this
+                # commitment. The in-grant code is a checksum of public data and is labelled as one.
+                if not args.key:
+                    _emit({"error": "AttestKeyRequired",
+                           "message": "--attest-out needs --key (the approver's private key)"}, None)
+                    return 4
+                result["attestation"] = _confirm.attest(
+                    str(grant_core.get("commitment") or ""), str(args.code or ""),
+                    str(grant_core.get("approver") or "approver"), args.key)
+                _emit(result, args.attest_out)
+                return 0 if (ok and same) else 4
+            _emit(result, None)
             return 0 if (ok and same) else 4
 
         if args.cmd == "redeem":
@@ -1383,9 +1405,14 @@ def main(argv=None) -> int:
                 return 4
             _intent = _read(args.intent)
             core.enforce_new_payee(_intent, core.load_policy(args.policy), args.ledger)
+            attestation = None
+            if getattr(args, "confirmation", None):
+                attestation = _read(args.confirmation)
             receipt = core.redeem(
                 _intent, _read(args.grant), args.signers,
                 args.ledger, allow_self=args.allow_self,
+                confirmation_attestation=attestation,
+                executed_parts=getattr(args, "parts", None),
                 audience=getattr(args, "audience", None),
                 policy=core.load_policy(args.policy),
                 revoked_path=args.revoked,

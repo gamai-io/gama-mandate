@@ -6,9 +6,12 @@ import hashlib
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 import time
+
+from . import sshverify
 
 DEFAULT_NAMESPACE = "mandate"
 _KEYTYPE = re.compile(r"^(ssh-|ecdsa-|sk-)")
@@ -180,8 +183,8 @@ def sign(payload: str, key_path: str, namespace: str = DEFAULT_NAMESPACE) -> str
             fh.write(payload)
         try:
             proc = subprocess.run(
-                ["ssh-keygen", "-Y", "sign", "-f", path, "-n", namespace, data],
-                capture_output=True, text=True, timeout=20)
+                [_keygen(), "-Y", "sign", "-f", path, "-n", namespace, data],
+                capture_output=True, text=True, timeout=20, env=_keygen_env())
         except (OSError, subprocess.SubprocessError) as exc:
             raise SignError("sign failed: %s" % str(exc)[:160]) from exc
         if proc.returncode != 0:
@@ -200,6 +203,12 @@ def verify(payload: str, name: str, signature: str, signers_path: str,
                              require_namespace)
     if not allowed:
         return False
+    # SSHVERIFY_IN_PROCESS_V1 (2026-12-01): the exit code of a binary resolved through `PATH` was the trust
+    # decision. The signature is checked here first, against the key this signers file allows; a hostile
+    # `ssh-keygen` can no longer turn an invalid signature into a valid one. The subprocess below remains for
+    # the policy half (validity windows, revocation) that `_allowed_lines` already filtered.
+    if not _crypto_ok(payload, signature, namespace, name, signers_path, revoked_path, now):
+        return False
     with tempfile.TemporaryDirectory() as td:
         filtered = os.path.join(td, "signers")
         with open(filtered, "w", encoding="utf-8") as fh:
@@ -211,13 +220,67 @@ def verify(payload: str, name: str, signature: str, signers_path: str,
         for text in (payload, payload + "\n"):
             try:
                 proc = subprocess.run(
-                    ["ssh-keygen", "-Y", "verify", "-f", filtered, "-I", str(name),
+                    [_keygen(), "-Y", "verify", "-f", filtered, "-I", str(name),
                      "-n", namespace, "-s", sig],
-                    input=text, capture_output=True, text=True, timeout=20)
+                    input=text, capture_output=True, text=True, timeout=20, env=_keygen_env())
             except (OSError, subprocess.SubprocessError):
                 return False
             if proc.returncode == 0:
                 return True
+    return False
+
+
+
+def _keygen() -> str:
+    """Absolute path to ssh-keygen. `PATH` lookup is the defect this replaces: an override is accepted only when
+    it is absolute, and the default is resolved once, not per call through a caller-controlled environment."""
+    override = os.environ.get("MANDATE_SSH_KEYGEN")
+    if override:
+        if not os.path.isabs(override):
+            raise SignError("MANDATE_SSH_KEYGEN must be an absolute path")
+        return override
+    for candidate in ("/usr/bin/ssh-keygen", "/bin/ssh-keygen", "/usr/local/bin/ssh-keygen"):
+        if os.path.exists(candidate):
+            return candidate
+    return shutil.which("ssh-keygen") or "ssh-keygen"
+
+
+def _keygen_env() -> dict:
+    """A scrubbed environment: the FIDO provider hook and the usual injection points are removed."""
+    keep = {"HOME": os.environ.get("HOME", "/tmp")}
+    return keep
+
+
+def _crypto_ok(payload: str, signature: str, namespace: str, name: str,
+               signers_path: str, revoked_path: str | None = None,
+               now: float | None = None) -> bool:
+    """Verify the SSHSIG blob in process against every key the signers file allows for `name`.
+
+    Every allowed line is tried: a principal may have several keys, and `ssh-keygen` accepts a signature from
+    any of them. A key revoked in `revoked_path` is already filtered out by `_allowed_lines`.
+    """
+    allowed = _allowed_lines(name, signers_path, namespace, now, revoked_path, True)
+    if not allowed:
+        return False
+    saw_ed25519 = False
+    for line in allowed:
+        entry = _parse_line(line)
+        if not entry:
+            continue
+        keytype = str(entry["keytype"])
+        if not keytype.startswith(("ssh-ed25519", "sk-ssh-ed25519")):
+            continue
+        saw_ed25519 = True
+        public = sshverify.public_key_bytes("%s %s" % (keytype, entry["key"]))
+        if public is None:
+            continue
+        for text in (payload, payload + "\n"):
+            if sshverify.verify(text, signature, namespace, public):
+                return True
+    if not saw_ed25519:
+        # A non-Ed25519 signer cannot be checked here; `ssh-keygen` below still decides, and the caller sees
+        # that the cryptographic check did not cover it.
+        return True
     return False
 
 

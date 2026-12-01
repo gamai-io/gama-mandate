@@ -49,3 +49,33 @@ What this is, stated precisely (corrected 2026-12-01):
 | did the approver receive a value tied to *this* commitment? | `confirmation.code`, derived from it |
 | was the effect executed once, with the parts it claims? | receipt `grant_nonce`, `executed_parts` |
 | what if the device itself is hostile? | **A11 — nothing here; use a hardware key with a trusted display and a second device** |
+
+## The enforced control: a signed attestation (1.0.55)
+
+`require_confirmation` no longer accepts the in-grant checksum. The verifier requires an attestation signed by a
+key the grant issuer does not hold:
+
+```bash
+# the approver signs an attestation over this commitment; --code is what the human typed
+mandate confirm --grant grant.json --code 482913 --key approver_key --attest-out attest.json
+
+# a policy that requires confirmation refuses a grant without it
+mandate redeem --intent intent.json --grant grant.json --confirmation attest.json --ledger ledger.jsonl
+```
+
+```json
+{"v": 1, "domain": "mandate.confirm.attest.v1",
+ "commitment": "<sha256 of the signed intent>",
+ "code_digest": "<sha256 of the code the human typed>",
+ "approver": "approver", "issued_at": 1796080000, "expires_at": 1796080300,
+ "nonce": "<32 random bytes, hex>", "sig": "<SSHSIG over the canonical bytes>"}
+```
+
+Verification is offline: domain, commitment equality, the SSH signature against
+`trust/allowed_signers`, the time window, and (by the caller who knows it) the code. The issuer holds only the
+public key, so it cannot mint this artifact; the checksum above cannot be minted either, but it is a public
+function of the commitment and proves nothing on its own.
+
+**What this still does not prove:** that the human read the right amount on an uncompromised screen. An overlay
+on the approver's device defeats any value that leaves it. The attestation raises the cost from "knows the
+commitment" to "holds the approver's key and typed a live code"; device integrity is a separate problem.

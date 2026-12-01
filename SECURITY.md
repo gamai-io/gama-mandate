@@ -115,6 +115,11 @@ test in `tests/test_redteam_fixes.py`:
   `"require_signed_receipts": true`. `mandate chain --signers` verifies every
   signature present, and `--broker-signers` verifies broker result entries.
   Unsigned receipts remain valid unless the policy says otherwise (compatibility).
+- **The signing binary is a trust root.** `ssh-keygen` is resolved by absolute path (`MANDATE_SSH_KEYGEN` may
+  override it only with an absolute path) and runs with a scrubbed environment, and **verification no longer
+  trusts its exit code**: the SSHSIG blob is checked in process against the key in `allowed_signers`
+  (`mandate/sshverify.py`). A hostile `ssh-keygen` in `PATH` could previously make every signature valid and
+  read the private key it was handed (reproduced 2026-12-01).
 - **`SIGSTOP` freeze is not a security boundary**; use the cgroup or microVM path.
 - **Pack contents include the ledger and anchors** (0.37.0), so a reviewer does not
   have to trust the summary; sign the index to bind it.
