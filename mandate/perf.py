@@ -51,7 +51,7 @@ def run(iterations: int = 20) -> dict:
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key], check=True)
     signers = os.path.join(dir_name, "signers")
     with open(signers, "w", encoding="utf-8") as fh:
-        fh.write('approver namespaces="mandate" %s\n'
+        fh.write('approver namespaces="mandate,mandate-confirm" %s\n'
                  % open(key + ".pub", encoding="utf-8").read().strip())
     intent = {"v": 1, "actor": {"agent": "agent@perf", "session": "s"}, "nonce": "n-perf",
               "effect": {"kind": "payment.send", "target": "Vendor",

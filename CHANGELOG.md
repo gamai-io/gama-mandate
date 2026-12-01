@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.57 — 2026-12-01 (WebAuthn binds the payment)
+
+- **The WebAuthn challenge is derived from the commitment** (`sha256("mandate/webauthn/v1" || 32 random bytes
+  || commitment)`), so an assertion covers this payment and not a login. The server also refuses a challenge
+  issued for one pending request when another is approved, and requires user verification (`require_uv`).
+- **A WebAuthn approval now returns a signed attestation** (`factor: webauthn`, `user_verified`, `credential_id`,
+  `code_digest`, window, nonce) that `require_confirmation` accepts at redemption. Built before the waiting
+  caller is woken, so the `/request` body carries it.
+- **Trust file:** attestations are signed in the `mandate-confirm` namespace; `mandate init` now writes
+  `namespaces="mandate,mandate-confirm"`. Existing `allowed_signers` files must add the second namespace or
+  every confirmation fails closed.
+- Honest limit documented rather than papered over: core WebAuthn cannot show the amount on the authenticator and
+  this package does not implement Secure Payment Confirmation, so "what the human read" is still the page's job.
+
 ## 1.0.56 — 2026-12-01 (release fix)
 
 - 1.0.55 was tagged before the lint job ran and failed on three unused imports in the new test file; nothing was

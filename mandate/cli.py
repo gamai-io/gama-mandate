@@ -61,7 +61,7 @@ def _cmd_init(args) -> int:
     signers_target = os.path.join(base, "trust", "allowed_signers")
     if not os.path.exists(signers_target):
         with open(signers_target, "w", encoding="utf-8") as fh:
-            fh.write('# <name> namespaces="mandate" ssh-ed25519 AAAAC3Nza... comment\n')
+            fh.write('# <name> namespaces="mandate,mandate-confirm" ssh-ed25519 AAAAC3Nza... comment\n')
         created.append(signers_target)
     revoked_target = os.path.join(base, "trust", "revoked_signers")
     if not os.path.exists(revoked_target):

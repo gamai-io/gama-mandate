@@ -44,7 +44,7 @@ class Flow(unittest.TestCase):
                        check=True)
         self.signers = os.path.join(self.dir, "allowed_signers")
         with open(self.signers, "w") as fh:
-            fh.write('approver namespaces="mandate" %s\n'
+            fh.write('approver namespaces="mandate,mandate-confirm" %s\n'
                      % open(self.key + ".pub").read().strip())
         self.passkeys = os.path.join(self.dir, "passkeys.json")
         self.port = free_port()
@@ -119,6 +119,31 @@ class Flow(unittest.TestCase):
         self.assertTrue(sign.verify(core.jcs(holder["body"]["grant"]["grant"]),
                                     "approver", holder["body"]["grant"]["sig"],
                                     self.signers))
+
+    def test_the_approval_carries_an_attestation_a_policy_can_require(self) -> None:
+        from mandate import confirm
+
+        auth = SoftwareAuthenticator("p256", origin=self.origin)
+        challenge = self.get_json("/passkey/challenge?purpose=register")["challenge"]
+        self.post_json("/passkey/register", {**auth.register(challenge), "challenge": challenge})
+        holder, thread = self.start_request({"intent": intent("n-pk-att")})
+        pid = self.pending_id()
+        challenge = self.get_json("/passkey/challenge?purpose=approve&id=" + pid)["challenge"]
+        assertion = auth.assert_(challenge)
+        cred_id = list(json.load(open(self.passkeys))["credentials"])[0]
+        status, body = self.post_json("/approve", {"id": pid, "credential_id": cred_id,
+                                                   **assertion, "challenge": challenge})
+        self.assertEqual(status, 200, body)
+        thread.join(5)
+        approval = holder["body"]
+        attest = approval["attestation"]
+        self.assertEqual(attest["factor"], "webauthn")
+        self.assertTrue(attest["user_verified"])
+        ok, why = confirm.verify_attestation(attest, self.signers, approval["commitment"])
+        self.assertTrue(ok, why)
+        # the same attestation does not fit another commitment
+        ok, _ = confirm.verify_attestation(attest, self.signers, "f" * 64)
+        self.assertFalse(ok)
 
     def test_a_form_button_cannot_approve_once_a_passkey_exists(self) -> None:
         auth = SoftwareAuthenticator(origin=self.origin)

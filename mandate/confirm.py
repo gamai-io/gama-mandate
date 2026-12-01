@@ -89,7 +89,8 @@ def attestation_bytes(attest: dict) -> str:
 
 
 def attest(commitment: str, code_typed: str, approver: str, key_path: str,
-           ttl_s: int = 300, namespace: str = ATTEST_NAMESPACE) -> dict:
+           ttl_s: int = 300, namespace: str = ATTEST_NAMESPACE,
+           extra: dict | None = None) -> dict:
     """A confirmation the grant issuer cannot forge: signed by the approver's key, over this commitment.
 
     The in-grant `code` is a checksum of public data (see `docs/CONFIRMATION.md`); this attestation is the part
@@ -108,6 +109,9 @@ def attest(commitment: str, code_typed: str, approver: str, key_path: str,
         "expires_at": issued + int(ttl_s),
         "nonce": hashlib.sha256(os.urandom(32)).hexdigest(),
     }
+    for key, value in (extra or {}).items():
+        if key not in body and key != "sig":
+            body[str(key)] = value
     signature = sign.sign(attestation_bytes(body), key_path, namespace)
     out = dict(body)
     out["sig"] = signature

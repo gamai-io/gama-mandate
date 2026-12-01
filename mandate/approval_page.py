@@ -110,15 +110,30 @@ class ApprovalPage:
         os.replace(tmp, self.passkeys_path)
 
     def challenge(self, purpose: str, pending_id: str = "") -> dict:
-        value = webauthn.b64e(secrets.token_bytes(32))
+        # WEBAUTHN_BINDS_COMMITMENT_V1 (2026-12-01): the challenge is now derived from the commitment of the
+        # pending request plus 32 random bytes, so the assertion signs a value that is specific to this payment.
+        # Core WebAuthn says the challenge MUST be random; a hash of a CSPRNG nonce and the commitment is
+        # unguessable and single-use, and it is the only way a browser ceremony can cover the payload at all.
+        commitment = ""
+        if purpose == "approve":
+            item = self.pending.get(pending_id) if pending_id else None
+            # An id that is not pending gets a challenge bound to no commitment; the approval then fails the
+            # commitment comparison instead of failing here, which keeps the error where an attacker sees it.
+            commitment = str((item.proposal.get("commitment") if item else "") or "")
+            digest = hashlib.sha256(b"mandate/webauthn/v1\x00" + secrets.token_bytes(32)
+                                    + commitment.encode("utf-8")).digest()
+            value = webauthn.b64e(digest)
+        else:
+            value = webauthn.b64e(secrets.token_bytes(32))
         with self.lock:
             self.challenges[value] = {"purpose": purpose, "id": pending_id,
+                                      "commitment": commitment,
                                       "expires": time.time() + 120}
         return {"challenge": value, "rp_id": self.rp_id,
                 "origin": self.origin, "purpose": purpose}
 
     def _consume_challenge(self, value: str, purpose: str,
-                           pending_id: str = "") -> None:
+                           pending_id: str = "") -> dict:
         with self.lock:
             item = self.challenges.pop(value, None)
         if item is None or item["expires"] < time.time():
@@ -133,6 +148,7 @@ class ApprovalPage:
             raise webauthn.WebAuthnError("challenge was not bound to a pending request")
         if pending_id and item["id"] and item["id"] != pending_id:
             raise webauthn.WebAuthnError("challenge belongs to another request")
+        return item
 
     def register_passkey(self, payload: dict) -> dict:
         challenge = str(payload.get("challenge") or "")
@@ -155,7 +171,12 @@ class ApprovalPage:
         if credential is None:
             raise webauthn.WebAuthnError("unknown credential")
         challenge = str(payload.get("challenge") or "")
-        self._consume_challenge(challenge, "approve", pending_id)
+        used = self._consume_challenge(challenge, "approve", pending_id)
+        item = self.pending.get(pending_id)
+        if item is None:
+            raise core.GrantInvalid("no such pending request")
+        if str(used.get("commitment") or "") != str(item.proposal.get("commitment") or ""):
+            raise webauthn.WebAuthnError("challenge was issued for a different commitment")
         result = webauthn.assert_valid(
             credential, str(payload.get("auth_data") or ""),
             str(payload.get("signature") or ""),
@@ -169,11 +190,13 @@ class ApprovalPage:
             credential["sign_count"] = result["sign_count"]
             credential["last_used"] = int(time.time())
             self._save_passkeys()
-        approved = self.approve(pending_id)
-        approved["passkey"] = {"credential_id": credential_id,
-                               "user_verified": result["uv"],
-                               "sign_count": result["sign_count"]}
-        return approved
+        # The attestation a `require_confirmation` policy accepts: signed with the approver's key over this
+        # commitment, carrying the fact that a user-verified WebAuthn gesture happened for it.
+        return self.approve(pending_id, evidence={
+            "credential_id": credential_id,
+            "user_verified": result["uv"],
+            "sign_count": result["sign_count"],
+            "code": str(payload.get("code") or "")})
 
     # ------------------------------------------------------------------ forms
     def form_token(self, pending_id: str) -> str:
@@ -224,7 +247,7 @@ class ApprovalPage:
                 for item in sorted(items, key=lambda i: i.created)]
 
     # --------------------------------------------------------------- decisions
-    def approve(self, pending_id: str) -> dict:
+    def approve(self, pending_id: str, evidence: dict | None = None) -> dict:
         with self.lock:
             item = self.pending.get(pending_id)
             if item is None:
@@ -256,6 +279,16 @@ class ApprovalPage:
                        "approver": self.approver_name,
                        "audience": item.audience,
                        "approved_at": int(time.time())}
+        if evidence:
+            # built before `item.event.set()`, so the caller waiting on /request receives it in the same body
+            from . import confirm as _confirm
+            item.result["passkey"] = evidence
+            item.result["attestation"] = _confirm.attest(
+                str(item.proposal["commitment"]), str(evidence.get("code") or ""),
+                self.approver_name, self.key_path,
+                extra={"factor": "webauthn",
+                       "user_verified": bool(evidence.get("user_verified")),
+                       "credential_id": str(evidence.get("credential_id") or "")})
         self._record(item, "approved")
         item.event.set()
         return item.result

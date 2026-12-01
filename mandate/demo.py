@@ -22,7 +22,7 @@ def _keypair(directory: str) -> tuple[str, str]:
                     "-f", key], check=True)
     signers = os.path.join(directory, "allowed_signers")
     with open(signers, "w", encoding="utf-8") as fh:
-        fh.write('approver namespaces="mandate" %s\n'
+        fh.write('approver namespaces="mandate,mandate-confirm" %s\n'
                  % open(key + ".pub", encoding="utf-8").read().strip())
     return key, signers
 

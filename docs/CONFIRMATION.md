@@ -79,3 +79,40 @@ function of the commitment and proves nothing on its own.
 **What this still does not prove:** that the human read the right amount on an uncompromised screen. An overlay
 on the approver's device defeats any value that leaves it. The attestation raises the cost from "knows the
 commitment" to "holds the approver's key and typed a live code"; device integrity is a separate problem.
+
+## The strongest path: a user-verified WebAuthn approval (1.0.56+)
+
+The approval server now binds the WebAuthn challenge to the commitment of the pending request:
+
+```
+challenge = base64url(sha256("mandate/webauthn/v1" || 32 random bytes || commitment))
+```
+
+so the assertion the authenticator signs covers *this* payment, not a login. With `require_uv` (the default),
+a touch without user verification is refused. A successful approval returns both the grant and an attestation:
+
+```json
+"attestation": {"v": 1, "domain": "mandate.confirm.attest.v1",
+                "commitment": "<the intent hash>", "factor": "webauthn",
+                "user_verified": true, "credential_id": "...",
+                "code_digest": "<sha256 of the typed code, or of ''>",
+                "issued_at": ..., "expires_at": ..., "nonce": "...", "sig": "<SSHSIG>"}
+```
+
+which is exactly what a `require_confirmation` policy accepts at redemption.
+
+**Trust file change.** The attestation is signed in the `mandate-confirm` namespace. Approver lines must carry
+both namespaces:
+
+```
+approver namespaces="mandate,mandate-confirm" ssh-ed25519 AAAA...
+```
+
+`mandate init` writes that line for new deployments; an existing `trust/allowed_signers` needs the namespace added
+or every confirmation will fail with "signature does not verify".
+
+**Honest limit, stated once.** Core WebAuthn does not let the authenticator display the amount, and this package
+does not implement Secure Payment Confirmation (a browser-side draft that renders `total`/`payeeName` in browser
+chrome). So a compromised page can still show one amount and ask the token to sign another: the assertion proves
+*phishing-resistant presence over this commitment*, not *what the human read on the screen*. Closing that last gap
+needs SPC in a browser, not more server code.
