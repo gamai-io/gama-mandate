@@ -32,7 +32,7 @@ Generated 2026-12-01 from the shipped data (`mandate answers`). Every row names 
 
 | package | latest | attestation | files |
 |---|---|---|---|
-| `gama-mandate` | 1.0.56 | **ok** | 2/2 |
+| `gama-mandate` | 1.0.57 | **ok** | 2/2 |
 | `sigil-profile` | 0.22.12 | **ok** | 2/2 |
 | `gamai-plugins` | 0.2.16 | **ok** | 2/2 |
 | `gamai-tripwire` | 0.9.6 | **ok** | 2/2 |
