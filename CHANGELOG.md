@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.56 — 2026-12-01 (release fix)
+
+- 1.0.55 was tagged before the lint job ran and failed on three unused imports in the new test file; nothing was
+  published. Same content, lint clean.
+
 ## 1.0.55 — 2026-12-01 (the four open items closed)
 
 - **Forged verification is impossible without the key.** `sign.verify` trusted the exit code of `ssh-keygen`

@@ -978,7 +978,8 @@ def _redeem(intent: dict, grant_obj: dict, signers_path: str,
     # MCP propose tool, so a caller holding the approver's key could skip propose and execute 999,999 against a
     # 10,000 limit (reproduced by an external red-team review). The same check now runs where the effect happens.
     if policy is not None:
-        from . import governance as _governance, policychec as _policychec
+        from . import governance as _governance
+        from . import policychec as _policychec
         violations = _policychec.check(intent, policy, read_ledger(ledger_path))
         if violations:
             raise PolicyDenied("policy: %s" % ", ".join(
