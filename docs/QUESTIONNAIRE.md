@@ -35,7 +35,7 @@ Generated 2026-12-01 from the shipped data (`mandate answers`). Every row names 
 | `gama-mandate` | 1.0.51 | **ok** | 2/2 |
 | `sigil-profile` | 0.22.12 | **ok** | 2/2 |
 | `gamai-plugins` | 0.2.16 | **ok** | 2/2 |
-| `gamai-tripwire` | 0.9.4 | **ok** | 2/2 |
+| `gamai-tripwire` | 0.9.6 | **ok** | 2/2 |
 | `gamai-guard` | 1.5.15 | **ok** | 2/2 |
 | `gama-l` | 2.0.13 | **ok** | 2/2 |
 | `proofgate-runtime` | 0.3.11 | **ok** | 2/2 |
