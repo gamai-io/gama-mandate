@@ -15,3 +15,6 @@ keywords:
   - signed receipts
   - audit
   - evidence
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24732646
