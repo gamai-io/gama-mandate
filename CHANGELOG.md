@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.0.53 — 2026-12-01 (red-team fixes)
+
+- **`display_hash` had no producer.** `verify_authorization` compared it since 1.0.45, but no shipped command
+  set it, so the comparison was skipped for every grant the tools issued. `core.display_hash_for()` is now used by
+  `mandate grant`, the approver daemon and the approval page. It still cannot see an overlay — it proves what the
+  renderer produced, nothing more.
+- **`E_DUPLICATE_OBLIGATION` could never fire on our own receipts.** `policychec` read `body.obligation_id`;
+  `build_receipt` never wrote it. Receipts now carry `obligation_id` from the intent's params.
+- **The kill switch was per front door.** `mandate exec` and the MCP `mandate_redeem` tool called `core.redeem`
+  without `governance.check`, so a halted ledger still executed through them. Both now refuse.
+- **A signed binary path was ignored.** `mandate exec` re-resolved `argv[0]` through `PATH` although
+  `params.resolved` is inside the signature; it now runs the signed absolute path.
+- **A passkey challenge issued without an id approved any pending item.** Approval challenges now require one.
+- **Docs corrected where they promised more than the code does**: `SECURITY.md` on one-shot scope (the nonce
+  store is per ledger directory by default), `docs/PAYMENT_POLICY.md` on proposal-time-only enforcement,
+  `docs/CONFIRMATION.md` (the code is a checksum of the commitment, not a secret), `docs/REFERENCE.md` on what
+  `halt` covers. `docs/AP2_VS_MANDATE.md` was re-read against the AP2 v0.2 spec and gained the constraint map.
+- **Still open, stated rather than hidden**: policy limits are not re-checked in `core.redeem`; `executed_parts`
+  has no caller in the shipped paths; the ssh-keygen trust root is resolved through `PATH`; receipts are unsigned
+  by default; a confirmation is not a second factor. Each is a design task, not a typo, and each is in the
+  red-team notes the next release will work through.
+
+## 1.0.52 — 2026-12-01
+
+- **A correct amount to a new payee passed every check.** The policy had a currency allowlist and no payee
+  allowlist, so `payment.send` of 1,000 BAM to any target within the limits was allowed. AP2 v0.2 carries this as
+  `payment.allowed_payees`; the policy now carries `allowed_targets` (case-insensitive, absent = no restriction)
+  and returns `E_TARGET_NOT_ALLOWED` (docs/PAYMENT_POLICY.md, ALLOWED_TARGETS_V1).
+- Two tests: an allowed payee passes, a payee outside the list fails; matching is case-insensitive.
+- docs/PAYMENT_POLICY.md listed `E_DUPLICATE_OBLIGATION` twice with different wording; the duplicate row is gone.
+
 ## 1.0.51 — 2026-11-30 (release fix)
 
 - 1.0.50 was tagged and never published: the tag pointed at the commit before a lint fix, so the build job failed on

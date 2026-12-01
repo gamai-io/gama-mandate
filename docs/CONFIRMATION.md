@@ -19,11 +19,14 @@ mandate confirm --grant grant.json --code 605942      # exit 0
 mandate confirm --grant grant.json --code 000000      # exit 4, code_matches: false
 ```
 
-Properties that make it more than an OTP:
+What this is, stated precisely (corrected 2026-12-01):
 
-1. **The code is a function of the commitment** — `sha256("mandate/confirm/v1\0" || commitment)` reduced to six
-   digits. It cannot be moved to another amount, payee or effect kind, because the commitment changes and the code
-   with it.
+1. **The code is a checksum of the commitment**, not a secret — `sha256("mandate/confirm/v1\0" || commitment)`
+   reduced to six digits. That makes it unforgeable *for a different commitment* and useless as a second factor
+   against an attacker who chose the intent: whoever builds the commitment can compute the code locally without
+   contacting the approver. It binds the confirmation to one effect; it does not prove a human read anything.
+   A real second factor needs a secret held by a process that is not the grant issuer, and a signed confirmer
+   attestation required at redemption — that is not shipped.
 2. **It travels inside the signed grant core**, so the record states which code was confirmed and by which approver.
 3. **A policy can require it**: `effects.<kind>.require_confirmation: true`. A grant without a confirmation is then
    refused at verification, with a message that says so.

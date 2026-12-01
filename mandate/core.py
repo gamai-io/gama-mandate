@@ -413,6 +413,16 @@ def propose(intent: dict, salted: bool = False) -> dict:
     return out
 
 
+def display_hash_for(intent: dict) -> str:
+    """The hash of the summary a renderer puts in front of the approver.
+
+    DISPLAY_HASH_PRODUCER_V1 (2026-12-01): `verify_authorization` has compared `display_hash` since 1.0.45,
+    but no shipped path ever set it, so the comparison was skipped for every grant the tools produced. The
+    producer and the verifier must compute the same thing, which is why both call this function.
+    """
+    return sha256(str(render(intent).get("summary") or ""))
+
+
 def build_grant_core(commitment: str, approver: str, max_uses: int = 1,
                      ttl_s: int = 900, nonce: str | None = None,
                      render_hash: str = "", agent: str = "",
@@ -705,7 +715,7 @@ def verify_authorization(intent: dict, grant_obj: dict, signers_path: str,
         if not _confirm.matches(confirmation, grant_core.get("commitment") or ""):
             raise CommitmentMismatch("the confirmation code does not belong to this commitment")
     if grant_core.get("display_hash"):
-        shown = sha256(str(render(intent).get("summary") or ""))
+        shown = display_hash_for(intent)
         if grant_core["display_hash"] != shown:
             raise CommitmentMismatch("the approver was shown a different effect than the one executed")
     bound_agent = str(grant_core.get("agent") or "")
@@ -821,6 +831,12 @@ def build_receipt(intent: dict, grant_core: dict, commitment: str,
         body["payment_target"] = str(effect.get("target") or "")
         body["payment_amount"] = (float(value) if isinstance(value, (int, float))
                                   and not isinstance(value, bool) else None)
+        # OBLIGATION_IN_RECEIPT_V1 (2026-12-01): `policychec` has read `body.obligation_id` since 1.0.49, but
+        # nothing ever wrote it, so `E_DUPLICATE_OBLIGATION` could not fire on a receipt this package produced.
+        params = effect.get("params") if isinstance(effect.get("params"), dict) else {}
+        obligation = str(params.get("obligation_id") or "").strip()
+        if obligation:
+            body["obligation_id"] = obligation
     return body
 
 

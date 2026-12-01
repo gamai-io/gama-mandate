@@ -1326,6 +1326,7 @@ def main(argv=None) -> int:
             grant_core = core.build_grant_core(
                 commitment, args.approver, ttl_s=args.ttl,
                 render_hash=rhash,
+                display_hash=core.display_hash_for(intent),
                 agent=str(intent["actor"]["agent"]),
                 audience=args.audience,
                 policy_fingerprint=core.policy_digest(core.load_policy(args.policy)),

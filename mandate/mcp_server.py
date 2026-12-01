@@ -68,6 +68,17 @@ def _call(name: str, args: dict) -> dict:
             return {"error": "policy", "violations": violations}
         return core.propose(args["intent"])
     if name == "mandate_redeem":
+        # GOVERNANCE_IN_MCP_V1 (2026-12-01): the MCP door called `core.redeem` directly and ignored `halt`,
+        # so an agent that could reach this tool could execute while the ledger was halted.
+        from . import governance
+        limits = dict(governance.DEFAULTS)
+        policy = core.load_policy(os.environ.get("MANDATE_POLICY") or None) or {}
+        block = policy.get("limits") if isinstance(policy, dict) else None
+        if isinstance(block, dict):
+            limits.update({k: block[k] for k in governance.DEFAULTS if k in block})
+        gov = governance.check(LEDGER, limits)
+        if not gov.get("allow"):
+            return {"error": "governance", "code": gov.get("code"), "detail": gov.get("detail")}
         return core.redeem(args["intent"], args["grant"], SIGNERS, LEDGER)
     if name == "mandate_verify":
         return {"valid": core.verify_receipt(

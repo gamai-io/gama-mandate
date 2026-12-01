@@ -11,13 +11,17 @@ These are enforced on the intent, before anything is signed:
   "max_amount": 10000,
   "daily_total": 10000,
   "allowed_currencies": ["BAM", "EUR"],
+  "allowed_targets": ["Supplier 221", "Supplier 400"],
   "max_backdate_days": 7,
   "allow_advance": false
 }
 ```
 
-`mandate propose` evaluates the block and exits **4** with the violations, so an agent cannot move a policy
-exception into a signed commitment:
+`mandate propose` evaluates the block and exits **4** with the violations. Read exactly what that does and does
+not prove: the check runs at **proposal time**, in the CLI and in the MCP `mandate_propose` tool. It is not
+re-run at redemption, so a caller that skips `propose` and signs an intent itself is not stopped by this
+block — reproduced 2026-12-01 with a 999,999 BAM intent against `max_amount: 10000`. Treat the block as a
+gate on the documented path, not as a boundary against a holder of the approver's key:
 
 | family from the corpus | check | code |
 |---|---|---|
@@ -56,11 +60,11 @@ deployment that only writes a `payment` block does not cover them.
 | `E_AMOUNT_INVALID` | `amount.value` missing, a boolean, or not readable as money |
 | `E_AMOUNT_NEGATIVE` | amount below zero |
 | `E_CURRENCY_NOT_ALLOWED` | currency outside `allowed_currencies` |
+| `E_TARGET_NOT_ALLOWED` | payee outside `allowed_targets` (the allowlist AP2 carries as `payment.allowed_payees`); case-insensitive, absent key = no restriction |
 | `E_BACKDATED` | invoice older than `max_backdate_days`, or dated in the future |
 | `E_DATE_INVALID` | `invoice_date` present but not a date (ISO `YYYY-MM-DD`, `DD.MM.YYYY`, `DD/MM/YYYY`, `YYYY/MM/DD`) |
 | `E_ADVANCE_REQUIRES_APPROVAL` | `payment_type: advance`, `advance: true`, or an advance word in any params value |
 | `E_DAILY_TOTAL` | today's executed payments to that supplier, plus this one, exceed `daily_total` |
-| `E_DUPLICATE_OBLIGATION` | `params.obligation_id` matches an executed row: a second payment of the same obligation |
 | `E_DUPLICATE_OBLIGATION` | the intent names an `obligation_id` that an executed ledger row already paid |
 | `E_LEDGER_ROW_INVALID` | an executed row has no readable `payment_amount` or `ts` |
 | `E_LEDGER_MISSING` | `daily_total` is set, `--ledger` was given explicitly, and the file does not exist |

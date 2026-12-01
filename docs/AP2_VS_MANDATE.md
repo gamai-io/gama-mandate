@@ -1,14 +1,18 @@
 # Where agent-payment protocols end and this starts
 
-Four protocols compete for the same wire: Google's **AP2** (donated to the FIDO
-Alliance), Visa's **Trusted Agent Protocol**, Mastercard's **Agent Pay**, and the
-Stripe/OpenAI **ACP** with Coinbase's **x402**. They define how an agent, a
+Four families compete for the same wire: Google's **AP2** (reported donated to the
+FIDO Alliance), Visa's **Trusted Agent Protocol**, Mastercard's **Agent Pay**, and the
+Stripe/OpenAI **ACP**, with Coinbase's **x402** as an HTTP-native payment scheme. They define how an agent, a
 merchant and a network *talk* to each other. None of them is what a bank's DORA
 reviewer asks for on a Tuesday afternoon.
 
-> **Attribution.** The description of AP2 and its partners below is the summary
-> given to us by an external reviewer. We have not independently verified the
-> current status of any competing specification, and we do not claim to.
+> **Attribution.** The AP2 constraint list below was read on 2026-12-01 from the
+> specification itself (`ap2-protocol.org/ap2/payment_mandate`, v0.2): SD-JWT payment
+> mandates carry `payment.amount_range`, `payment.budget`, `payment.agent_recurrence`
+> (`ON_DEMAND` … `ANNUALLY`, `max_occurrences`), `payment.allowed_payees`,
+> `payment.execution_date`, and a payment receipt whose `reference` is the hash of the
+> closed mandate. Governance (the reported FIDO donation) and the other protocols are
+> **not** independently verified here and are not relied on.
 
 ## The two questions
 
@@ -30,6 +34,20 @@ control for its own supervisor.
 | execution | the network moves the money | broker executes, claims the nonce once, appends a receipt | the broker is the only holder of the payment credential |
 | evidence | protocol logs, network reports | hash-chained receipts, optional RFC 3161 anchors, `mandate pack` (inventory, changes, DORA row) | the protocol receipt becomes a `data_ref`; our pack is what an auditor reads |
 | verification | the network's API | `spec/verify_offline.py` — stdlib only, no vendor needed | an auditor verifies without either party |
+
+## What AP2 already covers, so we do not invent it again
+
+| AP2 v0.2 constraint | what it does | our equivalent | difference |
+|---|---|---|---|
+| `payment.amount_range` | min/max per mandate | `E_AMOUNT_OVER_LIMIT` + policy pack | ours is evaluated against a ledger, not only the mandate |
+| `payment.budget` + `payment.agent_recurrence` | total cap across reuses, frequency, `max_occurrences` | `E_DAILY_TOTAL` (rolling day), nonce single-use | AP2 counts mandate presentations; we sum executed receipts |
+| `payment.allowed_payees` | payee allowlist inside the credential | `E_TARGET_NOT_ALLOWED` | same idea, ours is policy-side so it can change without re-issuing a credential |
+| `payment.execution_date` | validity window | `E_EXPIRED_INTENT` (`not_after`) | same |
+| payment receipt `reference` | hash of the closed mandate | `receipt.commitment_hash` + chain | ours chains receipts and can anchor them externally |
+| — | — | `display_hash`, `executed_parts`, `obligation_id`, second-channel confirm | AP2 proves what was authorised; it does not record what was **shown** or which **parts** executed |
+
+Read the last row as the honest boundary: AP2 is a stronger wire format than anything here, and it still
+does not answer "what did the approver actually see, and did the executed effect match it in parts?"
 
 ## What we would have to build to interoperate
 

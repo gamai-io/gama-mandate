@@ -186,6 +186,14 @@ def check(intent: dict, policy: dict | None, ledger: list[dict] | None = None,
     if isinstance(allowed, list) and allowed and currency not in {str(c).upper() for c in allowed}:
         out.append({"code": "E_CURRENCY_NOT_ALLOWED", "detail": currency or "missing"})
 
+    # ALLOWED_TARGETS_V1 (2026-12-01): the payee allowlist AP2 carries as `payment.allowed_payees`.
+    # Without it, a correct amount to a new payee passes every check in this file.
+    allowed_targets = block.get("allowed_targets")
+    if isinstance(allowed_targets, list) and allowed_targets:
+        target = str((intent.get("effect") or {}).get("target") or "").strip()
+        if target.casefold() not in {str(t).strip().casefold() for t in allowed_targets}:
+            out.append({"code": "E_TARGET_NOT_ALLOWED", "detail": target or "missing"})
+
     days = _limit(block, "max_backdate_days")
     invoice, present = _invoice_date(intent)
     if present and invoice is None:

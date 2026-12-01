@@ -120,9 +120,11 @@ class Ledger(unittest.TestCase):
                              [self.row(amount="abc")])))
 
     def test_a_spelling_variant_of_the_supplier_still_counts(self):
+        # `today` is pinned: the row is 2026-11-30 and the check defaults to the UTC date, so this test
+        # failed at midnight UTC on 2026-12-01 — a time bomb, not a policy change.
         self.assertIn("E_DAILY_TOTAL", codes(
             policychec.check(intent(6000), {"payment": {"daily_total": 10000}},
-                             [self.row(6000, target=" supplier 221 ")])))
+                             [self.row(6000, target=" supplier 221 ")], today=TODAY)))
 
     def test_the_day_is_utc_not_local(self):
         late = int(datetime.datetime(2026, 11, 29, 23, 30, tzinfo=datetime.timezone.utc).timestamp())

@@ -23,7 +23,7 @@ import shutil
 import subprocess
 import time
 
-from . import core
+from . import core, governance
 
 
 def _cwd() -> str:
@@ -92,8 +92,23 @@ def run(argv: list[str], intent: dict, grant_obj: dict, signers_path: str,
     decision = check_allowed(intent, policy)
     if decision.get("decision") == "deny":
         raise ExecError("policy denied: %s" % decision.get("reason", "denied"))
+    # GOVERNANCE_IN_EXEC_V1 (2026-12-01): `mandate redeem` honoured `halt`, `mandate exec` did not, so the
+    # kill switch was per front door (reproduced by an external red-team review).
+    limits = dict(governance.DEFAULTS)
+    block = (policy or {}).get("limits") if isinstance(policy, dict) else None
+    if isinstance(block, dict):
+        limits.update({k: block[k] for k in governance.DEFAULTS if k in block})
+    gov = governance.check(ledger_path, limits)
+    if not gov.get("allow") and str(gov.get("code") or "") == "halted":
+        raise ExecError("governance: halted (%s)" % (gov.get("detail") or {}).get("reason", "no reason"))
     receipt = core.redeem(intent, grant_obj, signers_path, ledger_path, policy=policy)
     started = time.time()
+    # SIGNED_BINARY_V1 (2026-12-01): `params.resolved` is inside the signature and was never used, so an
+    # intent approved for /opt/tool/bin/mytool ran whatever `mytool` PATH resolved to at execution time.
+    signed_resolved = str(((intent.get("effect") or {}).get("params") or {}).get("resolved") or "")
+    if signed_resolved and os.path.isabs(signed_resolved) and argv:
+        if os.path.basename(signed_resolved) == os.path.basename(argv[0]):
+            argv = [signed_resolved] + list(argv[1:])
     try:
         proc = subprocess.run(argv, cwd=cwd or None, env=env,
                               stdin=subprocess.DEVNULL, capture_output=True,

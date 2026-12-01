@@ -101,9 +101,15 @@ test in `tests/test_redteam_fixes.py`:
 
 ## Known limitations (open, not hidden)
 
-- **One-shot is enforced across ledgers** since 0.36.0: a nonce is claimed in a
-  SQLite store (`MANDATE_NONCE_DB`, default `~/.mandate/nonces.sqlite`) before the
-  receipt is appended, so the same grant cannot be redeemed into a second ledger.
+- **One-shot is enforced *per nonce store*, not across arbitrary ledgers.** The store is chosen by
+  `MANDATE_NONCE_DB`; when that is unset the code puts the SQLite file **next to the ledger**
+  (`<ledger dir>/.mandate-nonces.sqlite`), and `~/.mandate/nonces.sqlite` is used only when no ledger path is
+  given. So one grant redeemed into two directories is two redemptions unless `MANDATE_NONCE_DB` (or
+  `MANDATE_NONCE_URL`) points both at one store — reproduced 2026-12-01. An earlier version of this file said
+  "across ledgers", which was wrong.
+- **The nonce store and the ledger live under the same write authority by default.** Anyone who can rewrite the
+  ledger can delete the nonce row and replay a spent grant; the `.head` file is not signed. An RFC 3161 anchor or
+  an off-host witness is what makes that detectable, and both are opt-in.
 - **Receipts are signed only when asked.** `mandate redeem --key/--signer` signs the
   receipt and `verify_receipt` checks it; a policy can require it with
   `"require_signed_receipts": true`. `mandate chain --signers` verifies every

@@ -96,6 +96,7 @@ class Approver:
         grant_core = core.build_grant_core(
             proposal["commitment"], self.approver_name, ttl_s=ttl_s,
             render_hash=proposal["render_hash"], agent=agent,
+            display_hash=core.display_hash_for(intent),
             audience=bound_audience, policy_fingerprint=fingerprint)
         grant = core.make_grant(grant_core, self.key_path)
         return {

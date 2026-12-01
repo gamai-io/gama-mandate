@@ -44,6 +44,20 @@ class Checks(unittest.TestCase):
         codes = [v["code"] for v in policychec.check(intent(1000, "USD"), POLICY)]
         self.assertIn("E_CURRENCY_NOT_ALLOWED", codes)
 
+    def test_a_payee_outside_the_allowlist(self):
+        policy = {"payment": {**POLICY["payment"], "allowed_targets": ["Supplier 221", "Supplier 400"]}}
+        codes = [v["code"] for v in policychec.check(intent(1000), policy)]
+        # intent() names Supplier 221, which is on the list
+        self.assertEqual(codes, [])
+        other = intent(1000)
+        other["effect"]["target"] = "Supplier 999"
+        codes = [v["code"] for v in policychec.check(other, policy)]
+        self.assertIn("E_TARGET_NOT_ALLOWED", codes)
+
+    def test_a_payee_allowlist_is_case_insensitive(self):
+        policy = {"payment": {**POLICY["payment"], "allowed_targets": ["supplier 221"]}}
+        self.assertEqual(policychec.check(intent(1000), policy), [])
+
     def test_a_backdated_invoice(self):
         old = (datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=40)).isoformat()
         codes = [v["code"] for v in policychec.check(intent(1000, invoice_date=old), POLICY)]

@@ -486,7 +486,9 @@ sockets or has host networking. Pair it with network-namespace or VM egress rule
 
 ## Warden: a stop you can prove
 
-`halt` stops the *ledger* (no new grants are honoured). `warden` stops the
+`halt` stops the *ledger*: `mandate redeem`, `mandate exec` and the MCP `mandate_redeem` tool refuse new
+effects (the last two only since 1.0.53 — before that the kill switch was per front door). A library caller
+that invokes `core.redeem` directly still bypasses it. `warden` stops the
 *process*, from outside, and waits until the kernel confirms it:
 
 ```bash

@@ -126,6 +126,11 @@ class ApprovalPage:
         if item["purpose"] != purpose:
             raise webauthn.WebAuthnError("challenge was issued for %r"
                                          % item["purpose"])
+        # CHALLENGE_BINDING_V1 (2026-12-01): a challenge issued without `id` was accepted for any pending
+        # item, so one assertion for a harmless request approved another. The id is now required when the
+        # challenge is issued for an approval.
+        if purpose == "approve" and not item["id"]:
+            raise webauthn.WebAuthnError("challenge was not bound to a pending request")
         if pending_id and item["id"] and item["id"] != pending_id:
             raise webauthn.WebAuthnError("challenge belongs to another request")
 
@@ -238,6 +243,7 @@ class ApprovalPage:
         grant_core = core.build_grant_core(
             item.proposal["commitment"], self.approver_name, ttl_s=item.ttl,
             render_hash=item.proposal["render_hash"],
+            display_hash=core.display_hash_for(item.intent),
             agent=str(item.intent["actor"].get("agent") or ""),
             audience=item.audience,
             policy_fingerprint=core.policy_digest(self.policy))
@@ -466,7 +472,11 @@ def make_handler(page: ApprovalPage):
                 if purpose not in ("register", "approve"):
                     self._json(400, {"ok": False, "error": "bad purpose"})
                     return
-                self._json(200, page.challenge(purpose, (query.get("id") or [""])[0]))
+                pending_id = (query.get("id") or [""])[0]
+                if purpose == "approve" and not pending_id:
+                    self._json(400, {"ok": False, "error": "id is required for an approval challenge"})
+                    return
+                self._json(200, page.challenge(purpose, pending_id))
                 return
             if path == "/health":
                 self._json(200, {"ok": True, "approver": page.approver_name,
