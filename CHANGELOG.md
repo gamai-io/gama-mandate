@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.54 — 2026-12-01 (release fix)
+
+- 1.0.53 was tagged before the repository's own claims check ran; the build failed with nine version/test-count
+  drifts (five documents, `CLAIMS.md`, `mandate/__init__.py`, and 1045 vs 1047 collected). Nothing was published.
+  This release carries the same red-team fixes with the documents and the recorded version in step.
+
 ## 1.0.53 — 2026-12-01 (red-team fixes)
 
 - **`display_hash` had no producer.** `verify_authorization` compared it since 1.0.45, but no shipped command

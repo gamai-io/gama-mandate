@@ -14,7 +14,8 @@ putting any article number in a customer document.**
 | "Every bank agent is high-risk AI" | Annex III 5(b)/(c) is creditworthiness scoring of natural persons and life/health insurance pricing. A payments-reconciliation or fraud-triage agent is **out of scope of the AI Act**; **DORA is the binding hook**. |
 | "SOC 2 covers agents" | The current TSC contains **no AI criterion**; the 2027 exposure draft adds AI only as points of focus. |
 
-**The hook to quote instead:** DORA Level 2 RTS (Reg. 2024/1774)
+**The hook to quote instead:** DORA Level 2 RTS (Reg. 2024/1774) — the mapping table is in
+`docs/DORA_SUPPLIER_PACK.md`
 — Art. 12(2)(d): logs protected against tampering, deletion and unauthorised
 access; Art. 21(2)(c): no shared accounts, users identifiable for actions "at all
 times"; Art. 23(3): anomaly records protected against tampering. Plus AI Act
@@ -60,7 +61,15 @@ an auditor would accept; **gap** = not built.
   immutable evidence as "not immediately fulfilled by the current state of
   standards and technology".
 
-## What we must not say
+## Standards mapping (intent, not certification)
+
+| framework | closest categories | what this repo does | what it does not |
+|---|---|---|---|
+| OWASP Agentic 2026 | ASI03 identity/privilege abuse, ASI09 human-agent trust exploitation | named approver keys, `display_hash`, `executed_parts`, second-channel confirm | ASI04/05/06/07/08 are out of scope and not claimed |
+| MITRE ATLAS | TTP catalogue; no per-technique case IDs shipped | the attack corpus is organised by effect, not by TTP | no ATLAS mapping yet |
+| NIST AI 600-1 | risk vocabulary | threat model and procurement answers use it | voluntary, 2024 vintage, no compliance claim |
+
+
 
 - "DORA / AI Act compliant" or "certified" — compliance is the bank's obligation.
 - "Tamper-proof" — the chain is tamper-*evident*; whoever holds the key and the

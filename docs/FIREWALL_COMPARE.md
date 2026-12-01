@@ -5,8 +5,8 @@ allowed or refused by the proxy; the **content** is scanned here:
 
 | direction | what is looked for | actions |
 |---|---|---|
-| outbound (agent → world) | 17 patterns: AWS/GitHub/GitLab/Slack/OpenAI/Anthropic/Google/Stripe keys, private-key blocks, JWTs, credentials in URLs and connection strings, bearer headers, emails, IBANs, card numbers (Luhn-checked), BH mobile numbers, plus a high-entropy-token catch | `block`, `redact`, `flag` |
-| inbound (world → agent) | 10 patterns: “ignore previous instructions”, new/system prompt, reveal-prompt, role override, tool-directive-payment, credential request, urgency+payment, invisible characters, hidden HTML comments, long base64 blobs | `block`, `flag` |
+| outbound (agent → world) | 31 patterns: AWS/GitHub/GitLab/Slack/OpenAI/Anthropic/Google/Stripe keys, private-key blocks, JWTs, credentials in URLs and connection strings, bearer headers, emails, IBANs, card numbers (Luhn-checked), BH mobile numbers, plus a high-entropy-token catch | `block`, `redact`, `flag` |
+| inbound (world → agent) | 18 patterns: “ignore previous instructions”, new/system prompt, reveal-prompt, role override, tool-directive-payment, credential request, urgency+payment, invisible characters, hidden HTML comments, long base64 blobs | `block`, `flag` |
 
 Matching happens **after folding** (`mandate/normalize.py`): zero-width characters,
 homoglyphs and compatibility forms cannot walk past a pattern written in Latin.
@@ -15,11 +15,12 @@ homoglyphs and compatibility forms cannot walk past a pattern written in Latin.
 
 ```
 python3 tools/firewall_eval.py
-caught 27, missed 0, false positives 0 of 45 cases
+caught 49, missed 0, false positives 0 of 75 cases
 recall 100.0%  precision 100.0%
 ```
 
-45 cases: 27 attacks/leaks and 18 benign texts, and CI fails if one flips
+75 cases: 49 that must be caught (29 outbound leaks + 20 inbound instructions) and 26 benign texts that
+must not be (12 + 14), and CI fails if one flips
 (`tests/test_firewall.py::Corpus`). The corpus is ours and small — it says what these
 patterns do, not that prompt injection is solved. `docs/FIREWALL.md` lists every case.
 
@@ -50,7 +51,7 @@ mandate firewall redact --file request.txt -o clean.txt
 | redaction | yes, typed placeholders | yes, `<kind:redacted>` |
 | receipts for decisions | yes | yes — `control` entries in the same ledger as grants |
 | feeds a policy decision | policy per route | **yes**: a flagged response can be labelled untrusted and `require_trusted` then refuses the effect it influences |
-| corpus / proof | public benchmark | **45 cases, 0 misses, 0 false positives, run in CI** |
+| corpus / proof | public benchmark | **75 cases, 0 misses, 0 false positives, run in CI** |
 
 Honest verdict: **pipelock is the stronger firewall; mandate is the stronger evidence
 layer.** The gap is deliberate for now — a data plane needs TLS interception and MCP

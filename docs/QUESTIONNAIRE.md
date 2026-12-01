@@ -1,4 +1,4 @@
-# Supplier questionnaire answers — gama-mandate 1.0.51
+# Supplier questionnaire answers — gama-mandate 1.0.54
 
 Generated 2026-12-01 from the shipped data (`mandate answers`). Every row names the artefact behind it; the gaps are listed, not implied.
 
@@ -33,13 +33,13 @@ Generated 2026-12-01 from the shipped data (`mandate answers`). Every row names 
 | package | latest | attestation | files |
 |---|---|---|---|
 | `gama-mandate` | 1.0.51 | **ok** | 2/2 |
-| `sigil-profile` | 0.22.11 | **ok** | 2/2 |
+| `sigil-profile` | 0.22.12 | **ok** | 2/2 |
 | `gamai-plugins` | 0.2.16 | **ok** | 2/2 |
 | `gamai-tripwire` | 0.9.4 | **ok** | 2/2 |
-| `gamai-guard` | 1.5.14 | **ok** | 2/2 |
+| `gamai-guard` | 1.5.15 | **ok** | 2/2 |
 | `gama-l` | 2.0.13 | **ok** | 2/2 |
-| `proofgate-runtime` | 0.3.10 | **ok** | 2/2 |
-| `gamai-trust` | 0.4.2 | **ok** | 2/2 |
+| `proofgate-runtime` | 0.3.11 | **ok** | 2/2 |
+| `gamai-trust` | 0.4.3 | **ok** | 2/2 |
 
 only versions published by CI with OIDC carry PEP 740 attestations; earlier hand-uploaded versions cannot be repaired because PyPI is immutable
 
