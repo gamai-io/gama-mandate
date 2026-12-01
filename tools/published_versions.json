@@ -1,9 +1,9 @@
 {
  "gama-l": "2.0.13",
  "gama-mandate": "1.0.58",
- "gamai-guard": "1.5.15",
+ "gamai-guard": "1.5.16",
  "gamai-plugins": "0.2.16",
- "gamai-tripwire": "0.9.6",
+ "gamai-tripwire": "0.9.7",
  "gamai-trust": "0.4.3",
  "proofgate-runtime": "0.3.12",
  "sigil-profile": "0.22.12"
