@@ -197,3 +197,114 @@ class Flow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SecurePaymentConfirmation(unittest.TestCase):
+    """SPC: the browser renders the amount, and the assertion carries it. A wrong total must be refused."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+        self.key = os.path.join(self.dir, "approver")
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", self.key], check=True)
+        self.signers = os.path.join(self.dir, "allowed_signers")
+        with open(self.signers, "w") as fh:
+            fh.write('approver namespaces="mandate,mandate-confirm" %s\n'
+                     % open(self.key + ".pub").read().strip())
+        self.passkeys = os.path.join(self.dir, "passkeys.json")
+        self.port = free_port()
+        self.origin = "http://127.0.0.1:%d" % self.port
+        self.server = approval_page.serve(
+            self.key, "approver", port=self.port, audience="local-broker",
+            wait_s=20, passkeys_path=self.passkeys, rp_id="127.0.0.1",
+            origin=self.origin)
+        self.base = self.origin
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.tmp.cleanup()
+
+    def get_json(self, path):
+        with urllib.request.urlopen(self.base + path, timeout=5) as resp:
+            return json.loads(resp.read())
+
+    def post_json(self, path, payload):
+        request = urllib.request.Request(
+            self.base + path, data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=30) as resp:
+                return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read() or b"{}")
+
+    def start_request(self, payload):
+        holder = {}
+
+        def worker():
+            holder["status"], holder["body"] = self.post_json("/request", payload)
+
+        thread = threading.Thread(target=worker, daemon=True)
+        thread.start()
+        return holder, thread
+
+    def pending_id(self):
+        for _ in range(100):
+            with urllib.request.urlopen(self.base + "/") as resp:
+                match = re.search(r'name="id" value="([^"]+)"', resp.read().decode())
+            if match:
+                return match.group(1)
+            threading.Event().wait(0.05)
+        raise AssertionError("no pending request")
+
+    def _register(self):
+        auth = SoftwareAuthenticator("p256", origin=self.origin)
+        challenge = self.get_json("/passkey/challenge?purpose=register")["challenge"]
+        self.post_json("/passkey/register", {**auth.register(challenge), "challenge": challenge})
+        return auth
+
+    def test_the_browser_rendered_total_is_verified_and_a_wrong_one_is_refused(self) -> None:
+        auth = self._register()
+        holder, thread = self.start_request({"intent": intent("n-spc-1")})
+        pid = self.pending_id()
+        challenge = self.get_json("/passkey/challenge?purpose=approve&id=%s&mode=spc" % pid)
+        self.assertEqual(challenge["spc"]["total"], {"currency": "BAM", "value": "1170.00"})
+        self.assertEqual(challenge["spc"]["payee_name"], "Example Supplier")
+
+        wrong = auth.assert_(challenge["challenge"], ceremony="payment.get",
+                             payment={"total": {"currency": "BAM", "value": "1.00"},
+                                      "payeeName": "Example Supplier",
+                                      "payeeOrigin": self.origin})
+        cred_id = list(json.load(open(self.passkeys))["credentials"])[0]
+        status, body = self.post_json("/approve", {"id": pid, "credential_id": cred_id,
+                                                   "ceremony": "spc", **wrong,
+                                                   "challenge": challenge["challenge"]})
+        self.assertEqual(status, 403, body)
+        self.assertIn("displayed", json.dumps(body))
+
+        challenge = self.get_json("/passkey/challenge?purpose=approve&id=%s&mode=spc" % pid)
+        right = auth.assert_(challenge["challenge"], ceremony="payment.get",
+                             payment={"total": {"currency": "BAM", "value": "1170.00"},
+                                      "payeeName": "Example Supplier",
+                                      "payeeOrigin": self.origin})
+        status, body = self.post_json("/approve", {"id": pid, "credential_id": cred_id,
+                                                   "ceremony": "spc", **right,
+                                                   "challenge": challenge["challenge"]})
+        self.assertEqual(status, 200, body)
+        thread.join(5)
+        self.assertEqual(holder["body"]["attestation"]["factor"], "webauthn")
+
+    def test_a_normal_assertion_cannot_claim_spc(self) -> None:
+        auth = self._register()
+        holder, thread = self.start_request({"intent": intent("n-spc-2")})
+        pid = self.pending_id()
+        challenge = self.get_json("/passkey/challenge?purpose=approve&id=%s&mode=spc" % pid)
+        plain = auth.assert_(challenge["challenge"])            # webauthn.get, no payment block
+        cred_id = list(json.load(open(self.passkeys))["credentials"])[0]
+        status, body = self.post_json("/approve", {"id": pid, "credential_id": cred_id,
+                                                   "ceremony": "spc", **plain,
+                                                   "challenge": challenge["challenge"]})
+        self.assertEqual(status, 403, body)
+        thread.join(5)

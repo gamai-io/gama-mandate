@@ -87,11 +87,17 @@ class SoftwareAuthenticator:
                 "client_data": wa.b64e(client_data("webauthn.create", challenge,
                                                    self.origin))}
 
-    def assert_(self, challenge: str) -> dict:
+    def assert_(self, challenge: str, ceremony: str = "webauthn.get",
+                payment: dict | None = None) -> dict:
         flags = 0x01 | 0x04
         raw = self._auth(flags, attested=False)
-        message = raw + hashlib.sha256(client_data("webauthn.get", challenge,
-                                                   self.origin)).digest()
+        data = client_data(ceremony, challenge, self.origin)
+        if payment is not None:
+            blob = json.loads(data)
+            blob["payment"] = payment
+            data = json.dumps(blob).encode("utf-8")
+        message = raw + hashlib.sha256(data.encode("utf-8") if isinstance(data, str)
+                                       else data).digest()
         if self.kind == "p256":
             der = self.key.sign(message, ec.ECDSA(hashes.SHA256()))
             r, s = decode_dss_signature(der)
@@ -100,8 +106,7 @@ class SoftwareAuthenticator:
             sig = self.key.sign(message)
         self.sign_count += 1
         return {"auth_data": wa.b64e(raw), "signature": wa.b64e(sig),
-                "client_data": wa.b64e(client_data("webauthn.get", challenge,
-                                                   self.origin))}
+                "client_data": wa.b64e(data)}
 
 
 class Registration(unittest.TestCase):

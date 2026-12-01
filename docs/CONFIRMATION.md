@@ -111,8 +111,14 @@ approver namespaces="mandate,mandate-confirm" ssh-ed25519 AAAA...
 `mandate init` writes that line for new deployments; an existing `trust/allowed_signers` needs the namespace added
 or every confirmation will fail with "signature does not verify".
 
-**Honest limit, stated once.** Core WebAuthn does not let the authenticator display the amount, and this package
-does not implement Secure Payment Confirmation (a browser-side draft that renders `total`/`payeeName` in browser
-chrome). So a compromised page can still show one amount and ask the token to sign another: the assertion proves
-*phishing-resistant presence over this commitment*, not *what the human read on the screen*. Closing that last gap
-needs SPC in a browser, not more server code.
+**Secure Payment Confirmation (SPC), where the browser supports it.** The approval page asks for SPC when the
+browser exposes it (`mode=spc`), and the server then verifies a `payment.get` ceremony:
+
+* `clientDataJSON.payment.total` must equal the intent amount and currency, `payeeName` must equal the effect
+  target, and `userVerification` must be set — otherwise the approval is refused;
+* the browser, not this page, renders those values in its own chrome, so a page that lied about the amount
+  cannot produce an assertion that verifies.
+
+Without SPC the flow falls back to `webauthn.get`, and then the honest limit stands: the assertion proves
+*phishing-resistant presence over this commitment*, not *what the human read on the screen*. The server refuses an
+assertion that claims `spc` without a payment block, and a payment block whose total does not match the intent.

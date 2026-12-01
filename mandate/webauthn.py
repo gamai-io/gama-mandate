@@ -259,15 +259,17 @@ def verify_signature(key: dict, signature: bytes, message: bytes) -> bool:
 
 
 # ------------------------------------------------------------------ ceremony
-def _client_data(raw: bytes, expected_type: str, challenge: str,
+def _client_data(raw: bytes, expected_type, challenge: str,
                  origin: str) -> dict:
     try:
         data = json.loads(raw.decode("utf-8"))
     except (ValueError, UnicodeDecodeError) as exc:
         raise WebAuthnError("clientDataJSON is not JSON") from exc
-    if data.get("type") != expected_type:
+    allowed = ((expected_type,) if isinstance(expected_type, str)
+               else tuple(expected_type))
+    if data.get("type") not in allowed:
         raise WebAuthnError("ceremony is %r, expected %r"
-                            % (data.get("type"), expected_type))
+                            % (data.get("type"), " or ".join(allowed)))
     if data.get("challenge") != challenge:
         raise WebAuthnError("challenge does not match")
     if origin and data.get("origin") != origin:
@@ -339,3 +341,46 @@ def assert_valid(credential: dict, auth_data: str, signature: str,
                             "cloned authenticator looks like this"
                             % (previous, auth["sign_count"]))
     return {"sign_count": auth["sign_count"], "uv": auth["uv"]}
+
+
+def assert_payment(credential: dict, auth_data: str, signature: str,
+                   client_data: str, challenge: str, rp_id: str, origin: str,
+                   total: str, currency: str, payee_name: str,
+                   payee_origin: str | None = None) -> dict:
+    """Verify a Secure Payment Confirmation assertion (`payment.get`).
+
+    SPC is the only WebAuthn ceremony where the browser renders the amount and the payee in its own chrome and
+    puts them inside `clientDataJSON`, so a compromised page cannot show one number and have the token sign
+    another. The signature still covers `authenticatorData || sha256(clientDataJSON)`, so binding follows from
+    verifying the client data fields against the intent.
+    """
+    raw_client = b64d(client_data)
+    data = _client_data(raw_client, "payment.get", challenge, origin)
+    payment = data.get("payment") or {}
+    got_total = str((payment.get("total") or {}).get("value") or "")
+    got_currency = str((payment.get("total") or {}).get("currency") or "")
+    got_payee = str(payment.get("payeeName") or "")
+    if got_total != str(total) or got_currency.upper() != str(currency).upper():
+        raise WebAuthnError("the browser displayed %s %s, the intent is %s %s"
+                            % (got_total, got_currency, total, currency))
+    if got_payee.strip().casefold() != str(payee_name).strip().casefold():
+        raise WebAuthnError("the browser displayed payee %r, the intent is %r"
+                            % (got_payee, payee_name))
+    if payee_origin and str(payment.get("payeeOrigin") or "") not in ("", payee_origin):
+        raise WebAuthnError("payeeOrigin is %r, expected %r"
+                            % (payment.get("payeeOrigin"), payee_origin))
+    raw_auth = b64d(auth_data)
+    auth = _auth_data(raw_auth, rp_id, need_attested=False)
+    if not auth["uv"]:
+        raise WebAuthnError("SPC requires user verification; the flag is clear")
+    message = raw_auth + hashlib.sha256(raw_client).digest()
+    key = {"cose": credential.get("cose"), "public": b64d(credential.get("public", ""))}
+    if not verify_signature(key, b64d(signature), message):
+        raise WebAuthnError("assertion signature does not verify")
+    previous = int(credential.get("sign_count") or 0)
+    if auth["sign_count"] and previous and auth["sign_count"] <= previous:
+        raise WebAuthnError("signature counter did not advance (%d -> %d)"
+                            % (previous, auth["sign_count"]))
+    return {"sign_count": auth["sign_count"], "uv": auth["uv"],
+            "payment": {"total": got_total, "currency": got_currency,
+                        "payee": got_payee}}

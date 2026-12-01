@@ -109,7 +109,7 @@ class ApprovalPage:
         os.chmod(tmp, 0o600)
         os.replace(tmp, self.passkeys_path)
 
-    def challenge(self, purpose: str, pending_id: str = "") -> dict:
+    def challenge(self, purpose: str, pending_id: str = "", mode: str = "") -> dict:
         # WEBAUTHN_BINDS_COMMITMENT_V1 (2026-12-01): the challenge is now derived from the commitment of the
         # pending request plus 32 random bytes, so the assertion signs a value that is specific to this payment.
         # Core WebAuthn says the challenge MUST be random; a hash of a CSPRNG nonce and the commitment is
@@ -127,10 +127,21 @@ class ApprovalPage:
             value = webauthn.b64e(secrets.token_bytes(32))
         with self.lock:
             self.challenges[value] = {"purpose": purpose, "id": pending_id,
-                                      "commitment": commitment,
+                                      "commitment": commitment, "mode": mode,
                                       "expires": time.time() + 120}
-        return {"challenge": value, "rp_id": self.rp_id,
-                "origin": self.origin, "purpose": purpose}
+        out = {"challenge": value, "rp_id": self.rp_id,
+               "origin": self.origin, "purpose": purpose}
+        if mode == "spc" and purpose == "approve":
+            item = self.pending.get(pending_id) if pending_id else None
+            if item is not None:
+                effect = item.intent.get("effect") or {}
+                amount = effect.get("amount") or {}
+                value_text = "%.2f" % float(amount.get("value") or 0)
+                out["spc"] = {"total": {"currency": str(amount.get("currency") or ""),
+                                        "value": value_text},
+                              "payee_name": str(effect.get("target") or ""),
+                              "payee_origin": self.origin}
+        return out
 
     def _consume_challenge(self, value: str, purpose: str,
                            pending_id: str = "") -> dict:
@@ -177,11 +188,25 @@ class ApprovalPage:
             raise core.GrantInvalid("no such pending request")
         if str(used.get("commitment") or "") != str(item.proposal.get("commitment") or ""):
             raise webauthn.WebAuthnError("challenge was issued for a different commitment")
-        result = webauthn.assert_valid(
-            credential, str(payload.get("auth_data") or ""),
-            str(payload.get("signature") or ""),
-            str(payload.get("client_data") or ""), challenge,
-            self.rp_id, self.origin)
+        if str(payload.get("ceremony") or "") == "spc":
+            # SPC: the amount and payee were rendered by the browser, not by this page
+            effect = item.intent.get("effect") or {}
+            amount = effect.get("amount") or {}
+            result = webauthn.assert_payment(
+                credential, str(payload.get("auth_data") or ""),
+                str(payload.get("signature") or ""),
+                str(payload.get("client_data") or ""), challenge,
+                self.rp_id, self.origin,
+                total="%.2f" % float(amount.get("value") or 0),
+                currency=str(amount.get("currency") or ""),
+                payee_name=str(effect.get("target") or ""),
+                payee_origin=self.origin)
+        else:
+            result = webauthn.assert_valid(
+                credential, str(payload.get("auth_data") or ""),
+                str(payload.get("signature") or ""),
+                str(payload.get("client_data") or ""), challenge,
+                self.rp_id, self.origin)
         if self.require_uv and not result.get("uv"):
             raise webauthn.WebAuthnError(
                 "the authenticator did not perform user verification; a touch "
@@ -436,12 +461,22 @@ async function registerPasskey(){
   setTimeout(() => location.reload(), 1200);
 }
 async function approveWithPasskey(id){
-  const c = await (await fetch('/passkey/challenge?purpose=approve&id=' + id)).json();
-  const assertion = await navigator.credentials.get({publicKey:{
+  // Secure Payment Confirmation when the browser supports it: the amount and payee are rendered by the browser
+  // itself, so a compromised page cannot show one number and have the token sign another.
+  const spc = !!(window.PaymentCredential);
+  const c = await (await fetch('/passkey/challenge?purpose=approve&id=' + id
+                               + (spc ? '&mode=spc' : ''))).json();
+  const opts = {publicKey:{
     challenge: B64.dec(c.challenge), rpId: c.rp_id, userVerification: 'required',
-    timeout: 60000}});
+    timeout: 60000}};
+  if (c.spc) {
+    opts.publicKey.extensions = {payment: {isPayment: true, total: c.spc.total,
+                                          payeeName: c.spc.payee_name,
+                                          payeeOrigin: c.spc.payee_origin}};
+  }
+  const assertion = await navigator.credentials.get(opts);
   const out = await post('/approve', {
-    id: id, challenge: c.challenge,
+    id: id, challenge: c.challenge, ceremony: c.spc ? 'spc' : '',
     credential_id: B64.enc(assertion.rawId),
     auth_data: B64.enc(assertion.response.authenticatorData),
     signature: B64.enc(assertion.response.signature),
@@ -509,7 +544,8 @@ def make_handler(page: ApprovalPage):
                 if purpose == "approve" and not pending_id:
                     self._json(400, {"ok": False, "error": "id is required for an approval challenge"})
                     return
-                self._json(200, page.challenge(purpose, pending_id))
+                mode = (query.get("mode") or [""])[0]
+                self._json(200, page.challenge(purpose, pending_id, mode))
                 return
             if path == "/health":
                 self._json(200, {"ok": True, "approver": page.approver_name,

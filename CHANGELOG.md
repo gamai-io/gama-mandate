@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.58 — 2026-12-01 (SPC: the browser renders the amount)
+
+- **Secure Payment Confirmation is implemented where the browser exposes it.** `GET
+  /passkey/challenge?purpose=approve&id=…&mode=spc` returns the total, payee and origin; the page requests
+  `payment.get`; the server verifies that `clientDataJSON.payment.total` equals the intent amount and currency,
+  that `payeeName` equals the effect target, and that user verification is set. A wrong total is refused.
+- **A `webauthn.get` assertion cannot claim SPC**: `ceremony=spc` without a payment block, or with a different
+  total, is a 403 — tested through the real HTTP server with a software authenticator.
+- Without SPC the flow falls back to `webauthn.get` and the documented limit stands (the page, not the token,
+  shows the amount).
+
 ## 1.0.57 — 2026-12-01 (WebAuthn binds the payment)
 
 - **The WebAuthn challenge is derived from the commitment** (`sha256("mandate/webauthn/v1" || 32 random bytes
