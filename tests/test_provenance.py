@@ -16,7 +16,7 @@ def _meta(*names: str) -> bytes:
                       ).encode()
 
 
-def _attested(repo: str = "gamai-io/mandate") -> bytes:
+def _attested(repo: str = "gamai-io/gama-mandate") -> bytes:
     return json.dumps({"version": 1, "attestation_bundles": [{
         "publisher": {"kind": "GitHub", "repository": repo, "workflow": "release.yml",
                       "environment": None},
@@ -46,7 +46,7 @@ class Check(unittest.TestCase):
         out = provenance.check("1.0.7")
         self.assertTrue(out["ok"], out)
         self.assertEqual(out["attested"], 2)
-        self.assertEqual(out["files"][0]["publishers"][0]["repository"], "gamai-io/mandate")
+        self.assertEqual(out["files"][0]["publishers"][0]["repository"], "gamai-io/gama-mandate")
 
     def test_a_token_upload_has_no_attestation(self):
         self.responses = {"/json": (200, _meta("a.whl"))}      # integrity 404
@@ -87,7 +87,7 @@ class Check(unittest.TestCase):
                           "/provenance": (200, _attested())}
         text = provenance.summary(provenance.check("1.0.7"))
         self.assertIn("1/1 files attested", text)
-        self.assertIn("GitHub gamai-io/mandate release.yml", text)
+        self.assertIn("GitHub gamai-io/gama-mandate release.yml", text)
 
 
 if __name__ == "__main__":

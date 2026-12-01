@@ -74,7 +74,7 @@ checksums.
    owner `gamai-io`, repository `mandate`, workflow `release.yml`,
    environment `pypi`.
 2. Set the repository variable `PYPI_OIDC=true`
-   (`gh variable set PYPI_OIDC --body true --repo gamai-io/mandate`).
+   (`gh variable set PYPI_OIDC --body true --repo gamai-io/gama-mandate`).
 3. Remove the `PYPI_API_TOKEN` secret. The workflow then publishes with
    `id-token: write` and no stored token.
 

@@ -1616,7 +1616,7 @@ Security pass after an external review. Breaking where the old behaviour was uns
 
 ## 0.51.1 — 2026-11-25
 - Publish through OIDC trusted publishing with PEP 740 attestations: the PyPI
-  trusted publisher for `gamai-io/mandate` + `release.yml` was added on
+  trusted publisher for `gamai-io/gama-mandate` + `release.yml` was added on
   2026-11-25, and `PYPI_OIDC=true` is set on the repository. The long-lived API
   token is no longer needed for releases.
 
@@ -1998,7 +1998,7 @@ are the record.
 - Code identical to 0.10.2.
 
 ## 0.10.2 — 2026-11-09
-- Published to GitHub: https://github.com/gamai-io/mandate (public, CI green on
+- Published to GitHub: https://github.com/gamai-io/gama-mandate (public, CI green on
   Python 3.9–3.12). Release v0.10.1 with wheel, sdist, and checksums.
 - Correct project URLs, README CI/license badges, install-from-git instructions.
 

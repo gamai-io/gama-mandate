@@ -33,10 +33,10 @@ mssql = ["pyodbc>=5"]
 interop = ["proofgate-runtime>=0.3.0"]
 
 [project.urls]
-Homepage = "https://github.com/gamai-io/mandate"
-Repository = "https://github.com/gamai-io/mandate"
-Issues = "https://github.com/gamai-io/mandate/issues"
-Changelog = "https://github.com/gamai-io/mandate/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/gamai-io/gama-mandate"
+Repository = "https://github.com/gamai-io/gama-mandate"
+Issues = "https://github.com/gamai-io/gama-mandate/issues"
+Changelog = "https://github.com/gamai-io/gama-mandate/blob/main/CHANGELOG.md"
 
 [project.scripts]
 mandate = "mandate.cli:main"

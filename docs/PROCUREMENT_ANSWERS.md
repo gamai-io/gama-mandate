@@ -117,7 +117,7 @@ Usora, Bosnia and Herzegovina.
 
 ### Release provenance (PEP 740)
 
-The trusted publisher for `gamai-io/mandate` + `release.yml` exists and
+The trusted publisher for `gamai-io/gama-mandate` + `release.yml` exists and
 `PYPI_OIDC=true` is set, so a release published **by CI** carries an attestation.
 
 **What actually happened:** 1.0.0–1.0.6 were uploaded by hand with an API token
@@ -132,7 +132,7 @@ Check it without trusting us — the command does the same thing:
 ```bash
 mandate provenance --version 1.0.58 --text
 # gama-mandate 1.0.58: 2/2 files attested
-#   gama_mandate-1.0.58-py3-none-any.whl   yes <- GitHub gamai-io/mandate release.yml
+#   gama_mandate-1.0.58-py3-none-any.whl   yes <- GitHub gamai-io/gama-mandate release.yml
 
 curl -s -o /dev/null -w "%{http_code}\n" \
   https://pypi.org/integrity/gama-mandate/1.0.58/\
