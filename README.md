@@ -192,3 +192,14 @@ lab automation, and the meta-skills that keep an agent organised):
 
 They are how the agent side of this stack is operated in practice; the receipts and the mandate are what it
 produces.
+
+## Links
+
+- Site — https://gamai.io
+- GitHub — https://github.com/gamai-io
+- Models and datasets — https://huggingface.co/BH-Language-AI
+- Writing — https://dev.to/renatoschustdot
+- X — https://x.com/gamai_io
+- LinkedIn — https://www.linkedin.com/company/gamai-io/
+- PyPI — https://pypi.org/project/gama-mandate/
+- DOI — https://doi.org/10.5281/zenodo.24732646
