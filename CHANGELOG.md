@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **`agentwatch`: `docs_link_follow` requires corroboration.** A request whose referer is an API/spec document
+  counts only when the same session also produced a 401/403/404. On the 360-session benign corpus this removes
+  140 firings without losing an attack (32/32 kept) and without changing medium-or-higher false positives
+  (0/360). `GAMA_DOCS_MODE=legacy` restores the previous behaviour.
+
 ## 1.0.59 — 2026-12-03 (metadata: project links)
 
 - PyPI project links now carry the site (gamai.io), the Zenodo DOI (10.5281/zenodo.24732646) and the writing

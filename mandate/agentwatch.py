@@ -126,13 +126,18 @@ def _session(rows: list[dict]) -> dict:
     docs = [r for r in rows if _is_doc(str(r.get("referer") or ""))]
     if docs:
         import os as _os
-        _mode = (_os.environ.get("GAMA_DOCS_MODE") or "").lower()
+        # DOCS_CORR_V1 (2026-12-03): corroboration is now the default. A document referer counts only when
+        # the same session also produced a rejection or a miss (401/403/404). GAMA_DOCS_MODE=legacy restores
+        # the old unconditional behaviour for reproducing earlier corpora.
+        _mode = (_os.environ.get("GAMA_DOCS_MODE") or "corr").lower()
         _pts = 3
         if _mode == "weak":
             _pts = 1
         elif _mode == "corr":
             # only when the same session also produced a rejection or a miss
             _pts = 3 if any(int(r.get("status") or 0) in (401, 403, 404) for r in rows) else 0
+        elif _mode == "legacy":
+            _pts = 3
         elif _mode == "off":
             _pts = 0
         if _pts:
