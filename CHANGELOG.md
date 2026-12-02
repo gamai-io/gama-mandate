@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Trust-root pinning.** `allowed_signers` was an unsigned text file, so a host that could append its own
+  key kept every signature valid and the receipt said `valid: true` (measured: appended key -> loose verify
+  `valid: true`, pinned verify `valid: false`). `audit trust` prints the digest, `audit verify
+  --expect-signers-sha256` enforces it, `verify` reports `trust_root` and `signers_pin`, and `audit pack`
+  writes `trust.json`.
+- **Quorum freshness.** `quorum.evaluate(min_pinned_at=...)` - two valid notes pinned in 1970 passed before.
+- **Fenced result writes.** `journal.mark_executed(owner, attempts)`; the broker treats a refused write as
+  "lease lost" instead of success.
 - **`agentwatch`: `docs_link_follow` requires corroboration.** A request whose referer is an API/spec document
   counts only when the same session produces two 401/403/404 (one rejection is an expired key; two is a probe). On the 360-session benign corpus this removes
   140 firings without losing an attack (32/32 kept) and without changing medium-or-higher false positives

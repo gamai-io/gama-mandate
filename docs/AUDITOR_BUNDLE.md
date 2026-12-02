@@ -24,6 +24,26 @@ mandate audit bundle \
   --key ~/.ssh/mandate --signer approver --out bundle.json
 ```
 
+## Pin the trust root, not just the signatures
+
+`--signers` is a text file. Every signature can verify while that file has been edited to include an
+attacker's key - the receipt then says `valid: true` and the invariant "approver != agent" survives only as a
+name. Pin the digest out of band:
+
+```bash
+mandate --signers trust/allowed_signers audit trust
+# {"allowed_signers": {"path": "trust/allowed_signers", "sha256": "9f2c..."}}
+
+mandate --signers trust/allowed_signers audit verify --bundle bundle.json \
+  --log-signers trust/log_signers --expect-signers-sha256 9f2c...
+```
+
+`verify` then reports `trust_root.allowed_signers` (the digest it actually used) and `signers_pin`. With
+`--expect-signers-sha256`, a moved digest fails the bundle with `allowed_signers does not match the pinned
+digest` even when every signature checks out - which is the difference between "this receipt is signed by a
+key in the file" and "this receipt is signed by a key I decided to trust". `mandate audit pack` writes the
+same digest into `trust.json`, so the pack carries the value to pin.
+
 ## Verify (offline, any host)
 
 ```bash

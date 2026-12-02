@@ -1,8 +1,25 @@
 """Auditor bundle verification: envelope + STH + inclusion + witness pin."""
 from __future__ import annotations
 
+import hashlib
+import os
+
 from . import core, export
 from . import log as mlog
+
+
+def signers_digest(path: str) -> str:
+    """SHA-256 of a trust-root file, or "" when it does not exist.
+
+    Pinning this turns `allowed_signers` from "a text file the host passes in" into something the receipt is
+    bound to: a host that can append its own key changes the digest, and a verifier that was told the digest
+    rejects the bundle even though every signature still checks out (agent cannot self-issue a grant).
+    """
+    try:
+        with open(path, "rb") as fh:
+            return hashlib.sha256(fh.read()).hexdigest()
+    except OSError:
+        return ""
 
 
 class AuditError(core.MandateError):
@@ -14,13 +31,18 @@ def verify_bundle(bundle: dict, signers_path: str, log_signers_path: str,
                   witness_signers_path: str | None = None,
                   pq_witness_keys: list[str] | None = None,
                   witness_quorum: int = 0,
-                  require_coverage: bool = False) -> dict:
+                  require_coverage: bool = False,
+                  expect_signers_sha256: str | None = None) -> dict:
     envelope = export.verify_bundle(bundle, signers_path,
                                     revoked_path=revoked_path)
     receipt = (bundle or {}).get("receipt") or {}
+    trust = {"allowed_signers": signers_digest(signers_path),
+             "log_signers": signers_digest(log_signers_path)}
     result = {
         "valid": False,
         "envelope": envelope,
+        # TRUST_ROOT_PIN_V1 (2026-12-03): the digest of the files this verification trusted
+        "trust_root": trust,
         "sth": False,
         "inclusion": False,
         "witness": False,
@@ -28,6 +50,17 @@ def verify_bundle(bundle: dict, signers_path: str, log_signers_path: str,
         # COVERAGE_V1: kako je efekat uhvaćen — enforced / observed / self_reported
         "coverage_class": (receipt.get("body") or {}).get("coverage"),
     }
+    if expect_signers_sha256:
+        want = str(expect_signers_sha256).lower()
+        got = str(trust.get("allowed_signers") or "").lower()
+        result["signers_pin"] = {"expected": want, "actual": got, "ok": got == want}
+        if got != want:
+            result["reason"] = "allowed_signers does not match the pinned digest"
+            return result
+    else:
+        result["signers_pin"] = {"expected": None,
+                                 "actual": trust.get("allowed_signers"),
+                                 "ok": None}
     sth = (bundle or {}).get("sth")
     if not isinstance(sth, dict):
         return result
@@ -124,10 +157,12 @@ def verify_bundle_file(path: str, signers_path: str, log_signers_path: str,
                        witness_signers_path: str | None = None,
                        pq_witness_keys: list[str] | None = None,
                        witness_quorum: int = 0,
-                       require_coverage: bool = False) -> dict:
+                       require_coverage: bool = False,
+                       expect_signers_sha256: str | None = None) -> dict:
     return verify_bundle(core.load_json(path), signers_path,
                          log_signers_path, revoked_path=revoked_path,
                          witness_signers_path=witness_signers_path,
                          pq_witness_keys=pq_witness_keys,
                          witness_quorum=witness_quorum,
-                         require_coverage=require_coverage)
+                         require_coverage=require_coverage,
+                         expect_signers_sha256=expect_signers_sha256)

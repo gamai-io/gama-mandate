@@ -296,6 +296,16 @@ def pack(ledger_path: str, out_dir: str, tokens: list[dict] | None = None,
         json.dump(inv, fh, indent=1, sort_keys=True)
     write_inventory_csv(inv, os.path.join(out_dir, "inventory.csv"))
 
+    # TRUST_ROOT_PIN_V1 (2026-12-03): the pack carries the digest of the trust root it was built against,
+    # so an auditor can pin it (`mandate audit verify --expect-signers-sha256 <hex>`). Without this the
+    # pack says "these signatures are valid" while the file that decides what "valid" means is unsigned.
+    if signers_path:
+        from .audit import signers_digest
+        with open(os.path.join(out_dir, "trust.json"), "w", encoding="utf-8") as fh:
+            json.dump({"allowed_signers": {"path": os.path.basename(signers_path),
+                                           "sha256": signers_digest(signers_path)}}, fh,
+                      indent=1, sort_keys=True)
+
     chg = changes(ledger_path, signers_path)
     with open(os.path.join(out_dir, "changes.json"), "w", encoding="utf-8") as fh:
         json.dump(chg, fh, indent=1, sort_keys=True)

@@ -1250,6 +1250,11 @@ def main(argv=None) -> int:
                       action="store_true", help="reject receipts without a coverage class")
     p_av.add_argument("--witness-quorum", dest="witness_quorum", type=int, default=0,
                       help="require N distinct witnesses on the same tree head (0 = off)")
+    p_av.add_argument("--expect-signers-sha256", dest="expect_signers_sha256", default=None,
+                      help="fail unless --signers hashes to this (pins the trust root out of band; "
+                           "`mandate audit trust` prints it)")
+    p_at = audit_sub.add_parser("trust", help="print the digest of the trust-root files")
+    p_at.add_argument("--log-signers", dest="log_signers", default=None)
 
     # GLOBAL_FLAGS_V1: subparser default mora biti SUPPRESS, inače pregazi
     # `mandate --signers X redeem ...` sa podrazumijevanom putanjom.
@@ -2685,6 +2690,14 @@ def main(argv=None) -> int:
                                                 revoked_path=args.revoked)
                     _emit(result, None)
                     return 0 if result.get("valid") else 1
+                if getattr(args, "audit_cmd", None) == "trust":
+                    out = {"allowed_signers": {"path": args.signers,
+                                               "sha256": maudit.signers_digest(args.signers)}}
+                    if getattr(args, "log_signers", None):
+                        out["log_signers"] = {"path": args.log_signers,
+                                              "sha256": maudit.signers_digest(args.log_signers)}
+                    _emit(out, None)
+                    return 0
                 if getattr(args, "audit_cmd", None) == "verify":
                     result = maudit.verify_bundle_file(
                         args.bundle, args.signers, args.log_signers,
@@ -2692,7 +2705,8 @@ def main(argv=None) -> int:
                         witness_signers_path=getattr(args, "witness_signers", None),
                         pq_witness_keys=_pq_keys(getattr(args, "pq_witness_keys", None)),
                         witness_quorum=int(getattr(args, "witness_quorum", 0) or 0),
-                        require_coverage=bool(getattr(args, "require_coverage", False)))
+                        require_coverage=bool(getattr(args, "require_coverage", False)),
+                        expect_signers_sha256=getattr(args, "expect_signers_sha256", None))
                     _emit(result, None)
                     return 0 if result.get("valid") else 1
             except (core.MandateError, OSError, ValueError) as exc:
