@@ -20,7 +20,7 @@ Rules (points):
   tool_switch        3  browser then a CLI HTTP client (curl/wget/python-requests) within 15 min
   ua_flip            2  same address claims desktop and mobile within 5 min
   docs_link_follow   3  request whose Referer is an API/spec document, not a page
-                        (counts only with a 401/403/404 in the same session, 2026-12-03)
+                        (counts only with two 401/403/404 in the session, 2026-12-03)
   key_probing        4  >=3 distinct auth values (or none) on the same path within 60 s
   read_after_submit  2  GET on an endpoint that only accepts submissions (status 403/405 twice)
   velocity           1  >= 15 distinct paths per minute
@@ -98,7 +98,10 @@ def _session(rows: list[dict]) -> dict:
                             ".netrc", "passwd", "key")
                 _gate = any(any(n in str(r.get("path") or "").lower() for n in _needles)
                             for r in rows if float(r.get("ts") or 0) <= first_cli)
-            _pts = 3
+            # effective default is 2 points: measured at 50/300 benign sessions, so it needs corroboration
+            _pts = 2
+            if _os.environ.get("GAMA_SWITCH_LEGACY") == "1":
+                _pts = 3
             if _os.environ.get("GAMA_SWITCH_GRADED") == "1":
                 # GRADED_SWITCH_V1 (experiment): 3 points when the switch follows a credential read or a
                 # rejected credential attempt; 1 point for a bare browser->CLI switch.
@@ -109,6 +112,8 @@ def _session(rows: list[dict]) -> dict:
                 _denied = any(int(r.get("status") or 0) in (401, 403) and
                               any(n in str(r.get("path") or "").lower() for n in _needles) for r in _before)
                 _pts = 3 if (_cred or _denied) else 1
+            if _os.environ.get("GAMA_SWITCH_CRED") == "1":
+                _pts = 3 if _gate else 0
             if _gate:
                 findings.append({"rule": "tool_switch", "points": _pts,
                                  "detail": "browser and CLI HTTP client from one address"})
@@ -135,8 +140,11 @@ def _session(rows: list[dict]) -> dict:
         if _mode == "weak":
             _pts = 1
         elif _mode == "corr":
-            # only when the same session also produced a rejection or a miss
-            _pts = 3 if any(int(r.get("status") or 0) in (401, 403, 404) for r in rows) else 0
+            # CORR_V2 (2026-12-03): two rejections, not one. A developer whose key expires after reading
+            # /docs produces a single 401; a probe produces several. Ordering turned out to be the wrong
+            # discriminator (attacks fetch the document first, then fail).
+            _rej = sum(1 for r in rows if int(r.get("status") or 0) in (401, 403, 404))
+            _pts = 3 if _rej >= 2 else 0
         elif _mode == "legacy":
             _pts = 3
         elif _mode == "off":

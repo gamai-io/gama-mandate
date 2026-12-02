@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **`agentwatch`: `docs_link_follow` requires corroboration.** A request whose referer is an API/spec document
-  counts only when the same session also produced a 401/403/404. On the 360-session benign corpus this removes
+  counts only when the same session produces two 401/403/404 (one rejection is an expired key; two is a probe). On the 360-session benign corpus this removes
   140 firings without losing an attack (32/32 kept) and without changing medium-or-higher false positives
   (0/360). `GAMA_DOCS_MODE=legacy` restores the previous behaviour.
 
