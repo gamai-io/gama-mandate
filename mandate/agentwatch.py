@@ -154,6 +154,25 @@ def _session(rows: list[dict]) -> dict:
                              "detail": "%d request(s) came from an API/spec document" % len(docs)})
             points += _pts
 
+    # PARAM_BURST_V1 (2026-12-03): many requests to the SAME path in a short window. The other volume rules
+    # count distinct paths, so enumerating one endpoint (?id=1..500) scored zero.
+    from collections import Counter as _C
+    _one = _C()
+    _ts_by_path = defaultdict(list)
+    for r in rows:
+        _ts_by_path[str(r.get("path") or "")].append(float(r.get("ts") or 0))
+    for path, ts_list in _ts_by_path.items():
+        ts_list.sort()
+        j = 0
+        for i, t0 in enumerate(ts_list):
+            while ts_list[j] < t0 - 120:
+                j += 1
+            if i - j + 1 >= 200:
+                findings.append({"rule": "param_burst", "points": 3,
+                                 "detail": "%d requests to one path in 120 s" % (i - j + 1)})
+                points += 3
+                break
+
     # key probing: several auth values (or none) on one path in under a minute.
     # Sliding window with a counter, not a per-row rescan: one address can send
     # a hundred thousand requests and the quadratic version never finished.
