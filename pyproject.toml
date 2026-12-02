@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gama-mandate"
-version = "1.0.58"
+version = "1.0.59"
 description = "Signed, verifiable business commitments for AI agents: canonical commitment, off-host Ed25519 grant, one-shot redemption, hash-chained receipts."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -37,6 +37,9 @@ Homepage = "https://github.com/gamai-io/gama-mandate"
 Repository = "https://github.com/gamai-io/gama-mandate"
 Issues = "https://github.com/gamai-io/gama-mandate/issues"
 Changelog = "https://github.com/gamai-io/gama-mandate/blob/main/CHANGELOG.md"
+Site = "https://gamai.io"
+DOI = "https://doi.org/10.5281/zenodo.24732646"
+Writing = "https://dev.to/renatoschustdot"
 
 [project.scripts]
 mandate = "mandate.cli:main"
