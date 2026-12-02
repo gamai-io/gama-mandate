@@ -121,7 +121,21 @@ def _session(rows: list[dict]) -> dict:
 
     # ua flip between desktop and mobile
     if platforms.get("desktop") and platforms.get("mobile"):
-        gap = abs(min(platforms["desktop"]) - min(platforms["mobile"]))
+        # UA_FLIP_ANY_PAIR_V1 (2026-12-03): this compared the *first* desktop row with the *first* mobile row,
+        # so a client that browsed on desktop for 10 minutes and then switched to a phone UA never fired
+        # (gap measured from the first row, not from the switch). Two-pointer over the sorted timestamps.
+        _d = sorted(platforms["desktop"])
+        _m = sorted(platforms["mobile"])
+        _i = _j = 0
+        gap = abs(_d[0] - _m[0])
+        while _i < len(_d) and _j < len(_m):
+            gap = min(gap, abs(_d[_i] - _m[_j]))
+            if gap == 0:
+                break
+            if _d[_i] < _m[_j]:
+                _i += 1
+            else:
+                _j += 1
         if gap <= 300:
             findings.append({"rule": "ua_flip", "points": 2,
                              "detail": "same address claims desktop and mobile within %ds" % int(gap)})

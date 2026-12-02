@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **`ua_flip` compares the closest pair.** It used `abs(min(desktop) - min(mobile))`, so a client that
+  browsed on desktop for ten minutes and then switched UA never fired: the two *first* rows were 600 s
+  apart. Measured: switch at minute 8 -> 0 points before, 2 points now; 311 s apart still 0.
 - **Trust-root pinning.** `allowed_signers` was an unsigned text file, so a host that could append its own
   key kept every signature valid and the receipt said `valid: true` (measured: appended key -> loose verify
   `valid: true`, pinned verify `valid: false`). `audit trust` prints the digest, `audit verify
