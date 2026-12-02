@@ -58,7 +58,7 @@ is the optional TLS interception, including what a local CA costs you.
 
 **v1.0.59** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
 
-**Status:** 1060 tests collected; 0 failed. On a host with Node and bubblewrap:
+**Status:** 1063 tests collected; 0 failed. On a host with Node and bubblewrap:
 **1055 passed, 5 skipped** (2026-12-01, 171 s); the skips are the tests that need
 those two tools, and CI skips more where they are absent. `python3 -m pytest -q tests/`.
 
@@ -93,7 +93,10 @@ mandate doctor                          # checks python, ssh-keygen, policy
 ```
 
 From source: `python3 -m pip install "git+https://github.com/gamai-io/gama-mandate.git"`.
-Python >= 3.9. No web UI and no server to run: Mandate is a local trust primitive.
+Python >= 3.9. The **core** is a local trust primitive: a library call plus a CLI, no service to run. The
+optional broker and approval page *do* start a small HTTP server (`approval_page.py`,
+`broker.py` use `ThreadingHTTPServer`) and the journal, nonce store and sandbox use embedded **SQLite**.
+No external database, no cluster, no cloud account.
 
 ## Quickstart (60 seconds)
 
@@ -182,7 +185,8 @@ same block in every repository in this stack, so there is one map and not seven.
 
 ## License
 
-MIT. No network, no database, no cluster: `mandate doctor` tells you what your host can do.
+MIT. No external database, no cluster, no cloud account: verification makes no network call. State is
+embedded SQLite (`journal`, nonce store); `mandate doctor` tells you what your host can do.
 
 ## Agent skills that drive this
 

@@ -29,8 +29,17 @@ def _identity(fields: dict) -> tuple:
 
 def evaluate(notes: list[dict], sth: dict, signers_path: str, min_witnesses: int = 2,
              revoked_path: str | None = None,
-             pq_keys: list[str] | None = None) -> dict:
-    """Count distinct witnesses whose note verifies against `sth`."""
+             pq_keys: list[str] | None = None,
+             min_pinned_at: int | None = None) -> dict:
+    """Count distinct witnesses whose note verifies against `sth`.
+
+    `min_pinned_at` (epoch ms) rejects notes the witness signed before that moment. Quorum alone proves
+    *this* head existed; it does not prove the head is the newest one. A verifier that remembers the last
+    tree it accepted should pass that moment (or a timestamp derived from the last accepted tree size),
+    otherwise a replay of two old, valid notes passes `ok: True` forever (measured 2026-12-03: two notes
+    with `pinned_at` in 1970 passed). Default None keeps the old behaviour for callers that do their own
+    freshness check.
+    """
     required = int(min_witnesses)
     if required < 1:
         raise ValueError("min_witnesses must be at least 1")
@@ -47,6 +56,16 @@ def evaluate(notes: list[dict], sth: dict, signers_path: str, min_witnesses: int
             rejected.append({"signer": signer,
                              "reason": "signature" if not checked.get("note") else "sth_mismatch"})
             continue
+        if min_pinned_at is not None:
+            try:
+                _pinned = int((witness_note.parse(str(note.get("text") or "")) or {})
+                              .get("pinned_at") or 0)
+            except Exception:  # noqa: BLE001
+                _pinned = 0
+            if _pinned < int(min_pinned_at):
+                rejected.append({"signer": signer, "reason": "stale note",
+                                 "pinned_at": _pinned, "min_pinned_at": int(min_pinned_at)})
+                continue
         if not signer:
             rejected.append({"reason": "no signer"})
             continue
