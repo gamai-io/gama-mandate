@@ -122,11 +122,23 @@ def _session(rows: list[dict]) -> dict:
             points += 2
 
     # following a link that only exists in a document
+    # DOCS_MODE_V1 (experiment 2026-12-03): GAMA_DOCS_MODE=off|weak|corr. Default unchanged.
     docs = [r for r in rows if _is_doc(str(r.get("referer") or ""))]
     if docs:
-        findings.append({"rule": "docs_link_follow", "points": 3,
-                         "detail": "%d request(s) came from an API/spec document" % len(docs)})
-        points += 3
+        import os as _os
+        _mode = (_os.environ.get("GAMA_DOCS_MODE") or "").lower()
+        _pts = 3
+        if _mode == "weak":
+            _pts = 1
+        elif _mode == "corr":
+            # only when the same session also produced a rejection or a miss
+            _pts = 3 if any(int(r.get("status") or 0) in (401, 403, 404) for r in rows) else 0
+        elif _mode == "off":
+            _pts = 0
+        if _pts:
+            findings.append({"rule": "docs_link_follow", "points": _pts,
+                             "detail": "%d request(s) came from an API/spec document" % len(docs)})
+            points += _pts
 
     # key probing: several auth values (or none) on one path in under a minute.
     # Sliding window with a counter, not a per-row rescan: one address can send
