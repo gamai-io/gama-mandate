@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.59 — 2026-12-03 (metadata: project links)
+
+- PyPI project links now carry the site (gamai.io), the Zenodo DOI (10.5281/zenodo.24732646) and the writing
+  (dev.to), so a reader who lands on the package page can find the rest.
+- No code change: the commitment format, the grants and the receipts are identical to 1.0.58.
+- Published through the API-token workflow, so this version carries no PEP 740 attestation; 1.0.58 remains the
+  attested build.
+
 ## 1.0.58 — 2026-12-01 (SPC: the browser renders the amount)
 
 - **Secure Payment Confirmation is implemented where the browser exposes it.** `GET
