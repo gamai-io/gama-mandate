@@ -203,3 +203,4 @@ produces.
 - LinkedIn — https://www.linkedin.com/company/gamai-io/
 - PyPI — https://pypi.org/project/gama-mandate/
 - DOI — https://doi.org/10.5281/zenodo.24732646
+
