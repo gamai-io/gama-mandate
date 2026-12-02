@@ -19,19 +19,19 @@
     }
   ],
   "witnesses": {
-    "vast": {
+    "witness-1": {
       "advanced": true,
       "from": 1,
       "to": 3,
       "pinned_at": 1794245698165
     },
-    "oracle": {
+    "witness-2": {
       "advanced": true,
       "from": 1,
       "to": 3,
       "pinned_at": 1794245699667
     },
-    "linux3": {
+    "witness-3": {
       "advanced": true,
       "from": 1,
       "to": 3,
