@@ -288,6 +288,7 @@ class Broker:
             if row.get("state") in ("executed", "receipted"):
                 return self._duplicate(nonce)
             raise ReplayBusy("execution in progress")
+        _attempt = int((self.journal.get(nonce) or {}).get("attempts") or 0)
         try:
             result = self._run(kind, intent, nonce)
         except Exception as exc:
@@ -295,9 +296,12 @@ class Broker:
             raise
         result_json = core.jcs(result)
         result_hash = core.sha256(result_json)
-        self.journal.mark_executed(
-            nonce, result_json,
-            external_ref=result.get("path") or result.get("idem_key"))
+        # FENCE_V1: if the lease was taken over while we were running, this write must not land.
+        if not self.journal.mark_executed(
+                nonce, result_json,
+                external_ref=result.get("path") or result.get("idem_key"),
+                owner=self.broker_name, attempts=_attempt):
+            raise ReplayBusy("lease lost before the result was written; not claiming success")
         receipt, entry = self._finalize(
             nonce, intent, grant_core, verified["commitment"], result,
             result_hash)

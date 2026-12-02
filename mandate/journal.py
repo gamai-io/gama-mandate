@@ -89,12 +89,25 @@ class Journal:
             self._con.commit()
             return cur.rowcount == 1
 
-    def mark_executed(self, nonce, result_json, external_ref=None) -> bool:
+    def mark_executed(self, nonce, result_json, external_ref=None, owner=None, attempts=None) -> bool:
+        """FENCE_V1 (2026-12-03): a worker that lost its lease must not be able to write the result.
+
+        Passing `owner` (and optionally `attempts`) adds them to the WHERE clause, so a stale holder that
+        resumes after the lease expired updates 0 rows and gets False. Callers that pass nothing keep the
+        old behaviour (the journal is then only protected by the state check).
+        """
         with self._lock:
+            extra, args = "", []
+            if owner is not None:
+                extra += " AND owner=?"
+                args.append(str(owner))
+            if attempts is not None:
+                extra += " AND attempts=?"
+                args.append(int(attempts))
             cur = self._con.execute(
                 "UPDATE effect_journal SET state='executed', result_json=?,"
-                " external_ref=?, executed_ts=? WHERE idem_key=? AND state='executing'",
-                (result_json, external_ref, time.time(), str(nonce)))
+                " external_ref=?, executed_ts=? WHERE idem_key=? AND state='executing'" + extra,
+                (result_json, external_ref, time.time(), str(nonce)) + tuple(args))
             self._con.commit()
             return cur.rowcount == 1
 

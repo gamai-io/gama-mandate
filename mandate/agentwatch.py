@@ -193,11 +193,16 @@ def _session(rows: list[dict]) -> dict:
                     del counts[old]
                 left += 1
             if len(counts) >= 3:
+                # KEY_PROBING_ONCE_V1 (2026-12-03): one finding per session. The break only left the inner
+                # loop, so rotating paths multiplied the points (3 keys x 6 paths = 24) and made a counting
+                # rule deny-eligible.
                 findings.append({"rule": "key_probing", "points": 4,
                                  "detail": "%d auth values on %s within 60s"
                                            % (len(counts), path)})
                 points += 4
                 break
+        if any(f["rule"] == "key_probing" for f in findings):
+            break
 
     # reading an endpoint that only accepts submissions
     blocked = [r for r in rows if int(r.get("status") or 0) in (403, 405)

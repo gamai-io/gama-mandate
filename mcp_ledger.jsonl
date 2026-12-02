@@ -95,3 +95,4 @@
 {"action": "call", "audience": "", "decision": "allow", "tool": "pay", "ts": 1796167361, "type": "control", "v": 1}
 {"action": "call", "audience": "", "decision": "allow", "tool": "pay", "ts": 1796236676, "type": "control", "v": 1}
 {"action": "call", "audience": "", "decision": "allow", "tool": "pay", "ts": 1796247029, "type": "control", "v": 1}
+{"action": "call", "audience": "", "decision": "allow", "tool": "pay", "ts": 1796247567, "type": "control", "v": 1}
