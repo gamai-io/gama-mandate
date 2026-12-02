@@ -152,7 +152,7 @@ mandate warden --quarantine --uid 65534 --undo --ledger L.jsonl
   own uid for this to mean anything.
 
 **MicroVM pause** is measured, not just implemented. `tools/firecracker_demo.sh`
-boots a guest with **no network device** on `crusoe-cpu1` (KVM, Firecracker 1.17)
+boots a guest with **no network device** on a KVM host (Firecracker 1.17)
 and reports **boot 125 ms, pause 7 ms, resume 6 ms**, reading the state back
 through the API each time (`docs/PERFORMANCE.md`). `gama-lab-fra` has no
 `/dev/kvm`, so nothing runs there; CI cannot run this either. The code needs a
