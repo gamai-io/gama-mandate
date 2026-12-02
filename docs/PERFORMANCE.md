@@ -61,7 +61,7 @@ python3 tools/bench_ledger.py --count 10000
 ./tools/firecracker_demo.sh
 ```
 
-Measured on `crusoe-cpu1` (the only host here with `/dev/kvm`), Firecracker 1.17.0,
+Measured on a KVM host, Firecracker 1.17.0,
 1 vCPU, 256 MiB, read-only rootfs, **no network device configured**:
 
 | step | result |
