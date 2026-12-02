@@ -183,3 +183,12 @@ same block in every repository in this stack, so there is one map and not seven.
 ## License
 
 MIT. No network, no database, no cluster: `mandate doctor` tells you what your host can do.
+
+## Agent skills that drive this
+
+Ten MIT-licensed skills for agents with a shell, browser or desktop (deterministic GUI control, CDP, sandboxing,
+lab automation, and the meta-skills that keep an agent organised):
+[renatoschust-dot/gamai-skills](https://github.com/renatoschust-dot/gamai-skills)
+
+They are how the agent side of this stack is operated in practice; the receipts and the mandate are what it
+produces.
