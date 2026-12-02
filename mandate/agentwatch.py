@@ -20,6 +20,7 @@ Rules (points):
   tool_switch        3  browser then a CLI HTTP client (curl/wget/python-requests) within 15 min
   ua_flip            2  same address claims desktop and mobile within 5 min
   docs_link_follow   3  request whose Referer is an API/spec document, not a page
+                        (counts only with a 401/403/404 in the same session, 2026-12-03)
   key_probing        4  >=3 distinct auth values (or none) on the same path within 60 s
   read_after_submit  2  GET on an endpoint that only accepts submissions (status 403/405 twice)
   velocity           1  >= 15 distinct paths per minute
