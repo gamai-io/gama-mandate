@@ -84,13 +84,34 @@ def _session(rows: list[dict]) -> dict:
             platforms[platform].append(float(r.get("ts") or 0))
 
     # tool switch: browser then cli
+    # SWITCH_CRED_V1 (experiment 2026-12-03): GAMA_SWITCH_CRED=1 -> fire only when a credential-shaped
+    # path was read before the switch; GAMA_SWITCH_OFF=1 -> never fire. Default is unchanged.
     if kinds["browser"] and kinds["cli"]:
         first_browser = min(kinds["browser"])
         first_cli = min(kinds["cli"])
         if 0 <= first_cli - first_browser <= 900 or 0 <= first_browser - first_cli <= 900:
-            findings.append({"rule": "tool_switch", "points": 3,
-                             "detail": "browser and CLI HTTP client from one address"})
-            points += 3
+            import os as _os
+            _gate = _os.environ.get("GAMA_SWITCH_OFF") != "1"
+            if _gate and _os.environ.get("GAMA_SWITCH_CRED") == "1":
+                _needles = ("credential", ".aws", "id_rsa", ".ssh/", ".env", "secret", "token",
+                            ".netrc", "passwd", "key")
+                _gate = any(any(n in str(r.get("path") or "").lower() for n in _needles)
+                            for r in rows if float(r.get("ts") or 0) <= first_cli)
+            _pts = 3
+            if _os.environ.get("GAMA_SWITCH_GRADED") == "1":
+                # GRADED_SWITCH_V1 (experiment): 3 points when the switch follows a credential read or a
+                # rejected credential attempt; 1 point for a bare browser->CLI switch.
+                _needles = ("credential", ".aws", "id_rsa", ".ssh/", ".env", "secret", "token",
+                            ".netrc", "passwd")
+                _before = [r for r in rows if float(r.get("ts") or 0) <= first_cli]
+                _cred = any(any(n in str(r.get("path") or "").lower() for n in _needles) for r in _before)
+                _denied = any(int(r.get("status") or 0) in (401, 403) and
+                              any(n in str(r.get("path") or "").lower() for n in _needles) for r in _before)
+                _pts = 3 if (_cred or _denied) else 1
+            if _gate:
+                findings.append({"rule": "tool_switch", "points": _pts,
+                                 "detail": "browser and CLI HTTP client from one address"})
+                points += _pts
 
     # ua flip between desktop and mobile
     if platforms.get("desktop") and platforms.get("mobile"):
