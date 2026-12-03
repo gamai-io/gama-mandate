@@ -26,7 +26,6 @@ import importlib.metadata as md
 import json
 import pathlib
 import subprocess
-import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -76,6 +75,7 @@ def check_behaviour() -> list[tuple[str, bool, str]]:
     # 2. mandate: the document rules are corroboration-based, and the old behaviour is behind a flag.
     try:
         import inspect
+
         from mandate import agentwatch
         src = inspect.getsource(agentwatch)
         out.append(("mandate document rules need two rejections", "_rej >= 2" in src,
