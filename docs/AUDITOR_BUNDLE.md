@@ -192,6 +192,36 @@ is `valid: false` — the verifier reports `no_downgrade: true` when the Ed25519
 verify, but it does not fall back to Ed25519 alone. An Ed25519-only note still verifies as
 before, and `hybrid: false` says so.
 
-What this does not do: it does not make the *grant* or the *bundle envelope*
-post-quantum, and it does not protect a key that is already compromised. It removes the
-single-algorithm assumption from the witness pin.
+## Hybrid grant, receipt and envelope (2026-12-03)
+
+The same two-signature rule now covers the artefacts themselves, not only the witness pin. Issue with
+`--pq-key`, verify with `--pq-keys`:
+
+```bash
+mandate pq keygen --out approver-pq.key                     # ML-DSA-65, 0600; prints the public key
+mandate grant  --proposal proposal.json --approver approver --key ~/.ssh/approver \
+    --pq-key approver-pq.key --out grant.json
+mandate --signers trust/allowed_signers redeem --intent intent.json --grant grant.json \
+    --ledger ledger.jsonl --key ~/.ssh/approver --signer approver --pq-key approver-pq.key > receipt.json
+mandate --signers trust/allowed_signers export --receipt receipt.json --intent intent.json \
+    --grant grant.json --key ~/.ssh/approver --pq-key approver-pq.key --out bundle.json
+
+mandate --signers trust/allowed_signers audit verify --bundle bundle.json \
+    --log-signers trust/log_signers --pq-keys trust/approver-pq.pub
+```
+
+What "hybrid" means here, precisely:
+
+| artifact | field | covered bytes |
+|---|---|---|
+| grant | `sig_pq` | the same canonical grant core the Ed25519 `sig` covers |
+| receipt | `body.signature_pq` | the receipt body without `signature`, `signature_pq`, `prev`, `signer*`, `ledger_head` |
+| bundle envelope | `signature.pq` | the envelope body without `signature` |
+
+The verifier requires **both** when the artifact carries the PQ half, and refuses a classic-only artifact when
+`--pq-keys` is given. Removing the PQ half therefore fails verification instead of silently downgrading - that
+is the property the tests pin from both sides.
+
+What this does not do: it does not protect a key that is already compromised, and it does not change the
+default (a deployment without `--pq-key` still issues Ed25519-only, and those receipts stay verifiable). It
+removes the single-algorithm assumption from the artefacts an auditor keeps longest.

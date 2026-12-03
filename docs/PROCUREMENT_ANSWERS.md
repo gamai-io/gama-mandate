@@ -34,7 +34,7 @@ Usora, Bosnia and Herzegovina.
 
 | Question | Answer |
 |---|---|
-| Algorithms | Ed25519 signatures (SSH key format), SHA-256, RFC 8785 canonical JSON, RFC 3161 timestamps. |
+| Algorithms | Ed25519 signatures (SSH key format), SHA-256, RFC 8785 canonical JSON, RFC 3161 timestamps. **Hybrid Ed25519 + ML-DSA-65 (FIPS 204) on request** for grants, receipts and evidence bundles (`--pq-key` / `--pq-keys`); verification then requires both halves. |
 | Key generation / storage | `ssh-keygen` file keys or `sk-` hardware keys; **HSM/KMS through `--signer-cmd`** — the bank's adapter signs the canonical payload, our process never holds the key. A PKCS#11 adapter ships (`tools/mandate-pkcs11-sign.py`) and is tested against **SoftHSM2** Ed25519; a vendor HSM has the same API but is not tested here. |
 | Key rotation | `allowed_signers` supports multiple keys; remove the old one, add the new one, record it with `change record`. No automated rotation tooling. |
 | Where are private keys? | Never in the repository or the ledger; the approver's environment only. We never see them. |
