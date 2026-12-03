@@ -11,9 +11,10 @@ import subprocess
 import tempfile
 import unittest
 
+from test_audit import intent_factory
+
 from mandate import audit, export
 from mandate import log as mlog
-from test_audit import intent_factory
 
 
 class TrustRootPin(unittest.TestCase):
