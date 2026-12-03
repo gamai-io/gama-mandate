@@ -35,7 +35,7 @@ Generated 2026-12-01 from the shipped data (`mandate answers`). Every row names 
 | `gama-mandate` | 1.0.60 | **no** (token upload; 1.0.58 is the attested build) | 0/2 |
 | `sigil-profile` | 0.22.13 | **no** (token upload; 0.22.12 is the attested build) | 0/2 |
 | `gamai-plugins` | 0.2.17 | **no** (token upload; 0.2.16 is the attested build) | 0/2 |
-| `gamai-tripwire` | 0.9.8 | **no** (token upload; 0.9.7 is the attested build) | 0/2 |
+| `gamai-tripwire` | 0.9.9 | **no** (token upload; 0.9.7 is the attested build) | 0/2 |
 | `gamai-guard` | 1.5.17 | **no** (token upload; 1.5.16 is the attested build) | 0/2 |
 | `gama-l` | 2.0.15 | **no** (token upload; 2.0.13 is the attested build) | 0/2 |
 | `proofgate-runtime` | 0.3.13 | **no** (token upload; 0.3.12 is the attested build) | 0/2 |
