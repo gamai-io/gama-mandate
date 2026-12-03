@@ -4,7 +4,7 @@ Pre-filled answers to the questions a bank's security/procurement process asks.
 Every "no" is a real gap with a plan; a questionnaire that answers "yes" to
 everything is the first thing a reviewer distrusts.
 
-Product: `gama-mandate` 1.0.59 and the four companion packages (`gamai-trust`,
+Product: `gama-mandate` 1.0.60 and the four companion packages (`gamai-trust`,
 `gamai-guard`, `gamai-plugins`, `gama-l`). Vendor: GAMA TRADE d.o.o. / gamAI,
 Usora, Bosnia and Herzegovina.
 
@@ -128,8 +128,8 @@ From 1.0.7 the tag is published only by CI; the token path is not used for this
 package.
 
 Check it without trusting us — the command does the same thing. The example below uses 1.0.58, the last build
-published by CI with an attestation; **1.0.59 was published through the API-token workflow, so its two files
-carry no PEP 740 attestation** and `mandate provenance --version 1.0.59` will say so.
+published by CI with an attestation; **1.0.60 was published through the API-token workflow, so its two files
+carry no PEP 740 attestation** and `mandate provenance --version 1.0.60` will say so.
 
 ```bash
 mandate provenance --version 1.0.58 --text

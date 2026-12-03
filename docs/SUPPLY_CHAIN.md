@@ -5,7 +5,7 @@ repository in CI and can be checked at `pypi.org/integrity/...`.
 
 | package | latest | attestation | files attested |
 |---|---|---|---|
-| `gama-mandate` | 1.0.59 | **no** (token upload; 1.0.58 is the attested build) | 0/2 |
+| `gama-mandate` | 1.0.60 | **no** (token upload; 1.0.58 is the attested build) | 0/2 |
 | `sigil-profile` | 0.22.6 | **ok** | 2/2 |
 | `gamai-plugins` | 0.2.13 | **ok** | 2/2 |
 | `gamai-tripwire` | 0.8.16 | **ok** | 2/2 |
