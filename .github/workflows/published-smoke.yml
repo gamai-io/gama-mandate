@@ -29,29 +29,8 @@ jobs:
           python -m pip install --quiet --no-cache-dir --upgrade \
             gama-mandate gamai-tripwire gamai-plugins gamai-guard sigil-profile \
             gamai-trust proofgate-runtime gama-l
-      - name: PyPI is not older than tools/published_versions.json
-        run: |
-          python3 - <<'PY'
-          import importlib.metadata as md, json, sys
-          def parts(v):
-              out = []
-              for chunk in v.split("."):
-                  digits = "".join(c for c in chunk if c.isdigit())
-                  out.append(int(digits or 0))
-              return tuple(out)
-          want = json.load(open("tools/published_versions.json"))
-          older, newer = [], []
-          for dist, recorded in want.items():
-              got = md.version(dist)
-              if parts(got) < parts(recorded):
-                  older.append(f"{dist}: PyPI serves {got}, recorded {recorded}")
-              elif parts(got) > parts(recorded):
-                  newer.append(f"{dist}: {got} (recorded {recorded})")
-              print(f"{dist}: {got}")
-          for line in newer:
-              print(f"note: newer than recorded — update tools/published_versions.json: {line}")
-          sys.exit("\n".join(older) if older else 0)
-          PY
+      - name: PyPI matches the record, and the installed code behaves
+        run: python3 tools/published_smoke.py
       - name: Each package runs
         working-directory: /tmp
         run: |
