@@ -59,8 +59,10 @@ is the optional TLS interception, including what a local CA costs you.
 **v1.0.59** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
 
 **Status:** 1070 tests collected; 0 failed. On a host with Node and bubblewrap:
-**1055 passed, 5 skipped** (2026-12-01, 171 s); the skips are the tests that need
-those two tools, and CI skips more where they are absent. `python3 -m pytest -q tests/`.
+**1065 passed, 5 skipped** (2026-12-03, 272 s); the skips are three documented
+coverage gaps (incidents that live outside this package), the offline-examples
+opt-in, and a sandbox probe that only runs where `bwrap` is absent.
+`python3 -m pytest -q tests/`.
 
 Rebuilds are reproducible: `docs/REPRODUCIBLE.md` and `tools/verify_pypi.py`; the release workflow runs that check against PyPI on every tag.
 `tools/claims.py` fails CI when the version, the changelog section, the collected

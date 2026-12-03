@@ -4,6 +4,8 @@ __pycache__/
 .ruff_cache/
 ledger.jsonl
 ledger.jsonl.*
+mcp_ledger.jsonl
+mcp_ledger.jsonl.*
 witness.json
 *.sig
 dist/
