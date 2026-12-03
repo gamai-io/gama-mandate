@@ -53,6 +53,11 @@ jobs:
         working-directory: src/${{ inputs.subdir }}
         run: |
           python -m pip install -q build twine
+          # SOURCE_DATE_EPOCH makes the wheel's zip timestamps the commit time instead of the wall clock.
+          # Without it every published artifact differs from a rebuild in its container bytes only - which is
+          # why 0.9.8/0.9.9/1.0.59/1.0.60 do not match byte-for-byte while their contents do.
+          export SOURCE_DATE_EPOCH=$(git -C . log -1 --format=%ct)
+          echo "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH"
           python -m build
           test -n "$(ls -A dist)" || { echo "dist/ is empty"; exit 1; }
           python -m twine check dist/*
