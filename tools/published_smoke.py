@@ -105,11 +105,48 @@ def check_behaviour() -> list[tuple[str, bool, str]]:
     return out
 
 
+def check_attestation() -> list[tuple[str, bool, str]]:
+    """The docs say the current versions carry no PEP 740 attestation (token uploads). Verify PyPI agrees.
+
+    If a future release is published through trusted publishing, this check fails until the procurement pages
+    are updated - which is the point: the claim and the fact move together, in one direction or the other.
+    """
+    import urllib.error
+    import urllib.request
+
+    want = json.loads((ROOT / "tools" / "published_versions.json").read_text(encoding="utf-8"))
+    out = []
+    attested = []
+    for dist, version in sorted(want.items()):
+        url = "https://pypi.org/pypi/%s/%s/json" % (dist, version)
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                files = [f["url"] for f in json.loads(response.read()).get("urls") or []]
+        except (urllib.error.URLError, ValueError) as exc:
+            out.append(("%s: PyPI JSON" % dist, False, str(exc)))
+            continue
+        for file_url in files:
+            name = file_url.rsplit("/", 1)[-1]
+            prov = "https://pypi.org/integrity/%s/%s/%s/provenance" % (dist, version, name)
+            request = urllib.request.Request(prov, method="HEAD")
+            try:
+                with urllib.request.urlopen(request, timeout=30):
+                    attested.append("%s %s" % (dist, name))
+            except urllib.error.HTTPError as exc:
+                if exc.code != 404:
+                    out.append(("%s: provenance probe" % dist, False, "HTTP %s" % exc.code))
+            except urllib.error.URLError as exc:
+                out.append(("%s: provenance probe" % dist, False, str(exc)))
+    out.append(("no PEP 740 attestation on the recorded versions", not attested,
+                "; ".join(attested[:3]) if attested else ""))
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
-    results = check_versions() + check_behaviour()
+    results = check_versions() + check_behaviour() + check_attestation()
     bad = [r for r in results if not r[1]]
     if args.json:
         print(json.dumps([{"check": c, "ok": ok, "detail": d} for c, ok, d in results], indent=1))
