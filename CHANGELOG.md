@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Hybrid receipts and bundles (Ed25519 + ML-DSA-65).** `grant`, `redeem` and `export` take `--pq-key`; the
+  grant, the receipt body and the bundle envelope then carry a second signature over the same canonical bytes.
+  Verification takes `--pq-keys` (or `pq_public_keys=` in the API) and requires **both** halves: an artifact
+  whose PQ half was removed fails even though the classic signature still verifies, and a verifier given keys
+  refuses a classic-only artifact. Without a PQ key nothing changes and older receipts verify as before.
+  Motivation: a receipt signed today has to be checkable in 2035 (NSA/CISA advisory, 2026-12-02; CNSA 2.0
+  acquisitions from 2027-01-01).
+- `RECEIPT_SIGN_EXCLUDE` now excludes `signature_pq` from the signed body - the signature field cannot be part
+  of what is signed, or verification would disagree with issuance.
+
 ## 1.0.60 — 2026-12-03
 
 - **`ua_flip` compares the closest pair.** It used `abs(min(desktop) - min(mobile))`, so a client that

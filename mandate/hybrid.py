@@ -29,6 +29,7 @@ except Exception:                               # pragma: no cover - old install
 from . import core, sign
 
 ALG = "ed25519+ml-dsa-65"
+PQ_ALG = "ml-dsa-65"
 
 
 class HybridError(core.MandateError):

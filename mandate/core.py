@@ -461,12 +461,24 @@ def build_grant_core(commitment: str, approver: str, max_uses: int = 1,
     return body
 
 
-def make_grant(core: dict, key_path: str, namespace: str = "mandate") -> dict:
+def make_grant(core: dict, key_path: str, namespace: str = "mandate",
+               pq_key_path: str | None = None) -> dict:
+    """Sign a grant. With `pq_key_path`, the grant is hybrid: Ed25519 **and** ML-DSA-65.
+
+    HYBRID_RECEIPT_V1 (2026-12-03): a receipt has to be verifiable a decade from now, and the classic half
+    alone does not survive that. Both signatures cover the same canonical bytes; verification requires both
+    when the artifact carries the PQ half, so removing it is a failure and not a downgrade.
+    """
     try:
         signature = sign.sign(jcs(core), key_path, namespace)
     except sign.SignError as exc:
         raise MandateError("signing failed: %s" % str(exc)[:160]) from exc
-    return {"grant": core, "sig": signature}
+    out = {"grant": core, "sig": signature}
+    if pq_key_path:
+        from . import hybrid
+        out["sig_pq"] = hybrid.pq_sign(pq_key_path, jcs(core))
+        out["sig_pq"]["alg"] = hybrid.PQ_ALG
+    return out
 
 
 @contextlib.contextmanager
@@ -663,12 +675,29 @@ def verify_chain(path: str, anchor: bool = True) -> bool:
 def verify_grant(grant_obj: dict, signers_path: str,
                  namespace: str = "mandate",
                  revoked_path: str | None = None,
-                 now: float | None = None) -> bool:
+                 now: float | None = None,
+                 pq_public_keys: list[str] | None = None) -> bool:
+    """True only when every signature the grant carries verified.
+
+    `pq_public_keys` are the ML-DSA keys the verifier accepts. A grant that carries `sig_pq` but is checked
+    without keys fails (a stripped PQ half must not pass), and keys without a PQ half also fail.
+    """
     core = (grant_obj or {}).get("grant") or {}
-    return sign.verify(jcs(core), str(core.get("approver") or ""),
-                       str((grant_obj or {}).get("sig") or ""),
-                       signers_path, namespace, revoked_path=revoked_path,
-                       now=now)
+    ok = sign.verify(jcs(core), str(core.get("approver") or ""),
+                     str((grant_obj or {}).get("sig") or ""),
+                     signers_path, namespace, revoked_path=revoked_path,
+                     now=now)
+    if not ok:
+        return False
+    pq = (grant_obj or {}).get("sig_pq")
+    if pq:
+        if not pq_public_keys:
+            return False
+        from . import hybrid
+        pub = str(pq.get("public_key") or "")
+        return pub in set(pq_public_keys) and hybrid.pq_verify(
+            pub, str(pq.get("signature") or ""), jcs(core))
+    return not pq_public_keys
 
 
 def verify_authorization(intent: dict, grant_obj: dict, signers_path: str,
@@ -761,7 +790,7 @@ def verify_authorization(intent: dict, grant_obj: dict, signers_path: str,
             "moment": moment}
 
 
-RECEIPT_SIGN_EXCLUDE = ("prev", "signature", "signer", "signer_backend",
+RECEIPT_SIGN_EXCLUDE = ("prev", "signature", "signature_pq", "signer", "signer_backend",
                         "signer_command", "ledger_head")
 
 
@@ -769,10 +798,16 @@ def _receipt_signable(body: dict) -> dict:
     return {k: v for k, v in body.items() if k not in RECEIPT_SIGN_EXCLUDE}
 
 
-def sign_receipt(body: dict, key_path: str, signer: str) -> dict:
+def sign_receipt(body: dict, key_path: str, signer: str,
+                 pq_key_path: str | None = None) -> dict:
     body = dict(body)
     body["signature"] = sign.sign(jcs(_receipt_signable(body)), key_path)
     body["signer"] = signer
+    if pq_key_path:
+        from . import hybrid
+        pq = hybrid.pq_sign(pq_key_path, jcs(_receipt_signable(body)))
+        pq["alg"] = hybrid.PQ_ALG
+        body["signature_pq"] = pq
     return body
 
 
@@ -790,12 +825,24 @@ def sign_receipt_external(body: dict, command: str) -> dict:
 
 
 def verify_receipt_signature(body: dict, signers_path: str,
-                             revoked_path: str | None = None) -> bool:
+                             revoked_path: str | None = None,
+                             pq_public_keys: list[str] | None = None) -> bool:
     if not body.get("signature"):
         return False
-    return bool(sign.verify(jcs(_receipt_signable(body)), str(body.get("signer") or ""),
-                            str(body["signature"]), signers_path,
-                            sign.DEFAULT_NAMESPACE, revoked_path=revoked_path))
+    ok = bool(sign.verify(jcs(_receipt_signable(body)), str(body.get("signer") or ""),
+                          str(body["signature"]), signers_path,
+                          sign.DEFAULT_NAMESPACE, revoked_path=revoked_path))
+    if not ok:
+        return False
+    pq = body.get("signature_pq")
+    if pq:
+        if not pq_public_keys:
+            return False
+        from . import hybrid
+        pub = str(pq.get("public_key") or "")
+        return pub in set(pq_public_keys) and hybrid.pq_verify(
+            pub, str(pq.get("signature") or ""), jcs(_receipt_signable(body)))
+    return not pq_public_keys
 
 
 def build_receipt(intent: dict, grant_core: dict, commitment: str,
@@ -884,6 +931,7 @@ def redeem(intent: dict, grant_obj: dict, signers_path: str,
            revoked_path: str | None = None,
            sign_key: str | None = None, signer: str | None = None,
            signer_cmd: str | None = None, observe: bool = False,
+           pq_key: str | None = None,
            instruction_store: str = "",
            coverage: str | None = None,
            require_coverage: str | None = None,
@@ -895,7 +943,7 @@ def redeem(intent: dict, grant_obj: dict, signers_path: str,
                        allow_self, now, claim, policy, audience, require_audience,
                        revoked_path, sign_key, signer, signer_cmd, observe,
                        instruction_store, coverage, require_coverage, confirmation_attestation,
-                       executed_parts)
+                       executed_parts, pq_key)
     except MandateError as exc:
         _record_refusal(ledger_path, intent if isinstance(intent, dict) else {},
                         exc, grant_obj)
@@ -944,7 +992,8 @@ def _redeem(intent: dict, grant_obj: dict, signers_path: str,
            coverage: str | None = None,
            require_coverage: str | None = None,
            confirmation_attestation: dict | None = None,
-           executed_parts: int | None = None) -> dict:
+           executed_parts: int | None = None,
+           pq_key: str | None = None) -> dict:
     verified = verify_authorization(
         intent, grant_obj, signers_path, namespace, allow_self, now, policy,
         audience, require_audience, revoked_path,
@@ -1017,7 +1066,8 @@ def _redeem(intent: dict, grant_obj: dict, signers_path: str,
         raise MandateError("policy requires signed receipts: pass --key/--signer "
                            "or --signer-cmd")
     if sign_key:
-        receipt = sign_receipt(receipt, sign_key, signer or str(grant_core.get("approver") or ""))
+        receipt = sign_receipt(receipt, sign_key, signer or str(grant_core.get("approver") or ""),
+                               pq_key_path=pq_key)
     elif signer_cmd:
         receipt = sign_receipt_external(receipt, signer_cmd)
     if claim is not None:
@@ -1039,7 +1089,8 @@ def verify_receipt(receipt_entry: dict, intent: dict, grant_obj: dict,
                    signers_path: str, namespace: str = "mandate",
                    revoked_path: str | None = None,
                    require_coverage: bool = False,
-                   expected_parts: int | None = None) -> bool:
+                   expected_parts: int | None = None,
+                   pq_public_keys: list[str] | None = None) -> bool:
     body = (receipt_entry or {}).get("body") or {}
     if sha256(jcs(body)) != (receipt_entry or {}).get("hash"):
         return False
@@ -1066,7 +1117,8 @@ def verify_receipt(receipt_entry: dict, intent: dict, grant_obj: dict,
             body["policy_digest"] != core["policy_digest"]:
         return False
     if body.get("signature") and not verify_receipt_signature(
-            body, signers_path, revoked_path=revoked_path):
+            body, signers_path, revoked_path=revoked_path,
+            pq_public_keys=pq_public_keys):
         return False
     if core.get("render_hash") != render_hash(intent):
         return False

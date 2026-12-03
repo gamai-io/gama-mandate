@@ -31,7 +31,8 @@ def build_bundle(receipt_entry: dict, intent: dict, grant_obj: dict,
                  proof: dict | None = None, key_path: str | None = None,
                  signer: str | None = None, sth: dict | None = None,
                  witness_state: dict | None = None,
-                 witness_note: dict | None = None) -> dict:
+                 witness_note: dict | None = None,
+                 pq_key_path: str | None = None) -> dict:
     body = {
         "v": 1,
         "format": FORMAT,
@@ -57,13 +58,19 @@ def build_bundle(receipt_entry: dict, intent: dict, grant_obj: dict,
     if key_path:
         signature["value"] = sign.sign(core.jcs(body), key_path,
                                        EXPORT_NAMESPACE)
+    if pq_key_path:
+        from . import hybrid
+        pq = hybrid.pq_sign(pq_key_path, core.jcs(body))
+        pq["alg"] = hybrid.PQ_ALG
+        signature["pq"] = pq
     bundle = dict(body)
     bundle["signature"] = signature
     return bundle
 
 
 def verify_bundle(bundle: dict, signers_path: str,
-                  revoked_path: str | None = None) -> dict:
+                  revoked_path: str | None = None,
+                  pq_public_keys: list[str] | None = None) -> dict:
     result = {"valid": False, "signature": False, "receipt": False,
               "inclusion": None}
     signature = (bundle or {}).get("signature") or {}
@@ -78,6 +85,20 @@ def verify_bundle(bundle: dict, signers_path: str,
     except (OSError, ValueError):
         result["signature"] = False
     if not result["signature"]:
+        return result
+    pq = signature.get("pq")
+    if pq:
+        if not pq_public_keys:
+            result["signature"] = False
+            return result
+        from . import hybrid
+        pub = str(pq.get("public_key") or "")
+        if pub not in set(pq_public_keys) or not hybrid.pq_verify(
+                pub, str(pq.get("signature") or ""), core.jcs(body)):
+            result["signature"] = False
+            return result
+    elif pq_public_keys:
+        result["signature"] = False
         return result
     receipt = bundle.get("receipt") or {}
     intent = bundle.get("intent") or {}
@@ -107,9 +128,11 @@ def verify_bundle(bundle: dict, signers_path: str,
 
 
 def verify_bundle_file(path: str, signers_path: str,
-                       revoked_path: str | None = None) -> dict:
+                       revoked_path: str | None = None,
+                       pq_public_keys: list[str] | None = None) -> dict:
     return verify_bundle(core.load_json(path), signers_path,
-                         revoked_path=revoked_path)
+                         revoked_path=revoked_path,
+                         pq_public_keys=pq_public_keys)
 
 
 def key_id_for(key_path: str) -> str:

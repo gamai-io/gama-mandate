@@ -51,3 +51,18 @@
 - Redeem after `not_after`.
 - Approve as the same identity as the agent.
 - Execute an effect kind absent from policy.
+
+## Cryptography that has to outlive the receipt
+
+The record is meant to be checked years later, so the signature scheme is part of the threat model, not an
+implementation detail. As of 2026-12-02 the NSA, CISA and the Office of the National Cyber Director asked
+operators to accelerate the move to NIST post-quantum algorithms (CNSA 2.0 for new acquisitions from
+2027-01-01; the federal completion date moved from 2035 to 2030).
+
+- **Today:** Ed25519 by default; grants, receipts and bundle envelopes can be made **hybrid** with `--pq-key`
+  (Ed25519 + ML-DSA-65), and a verifier given `--pq-keys` requires both halves. Removing the PQ half fails.
+- **What hybrid does not fix:** the *classic* half is still in the file, so a future attacker who can break
+  Ed25519 can forge a classic-only receipt - which is why a verifier that cares passes `--pq-keys` and refuses
+  classic-only artifacts. The choice is per deployment, and the audit page says which one was verified.
+- **Not covered:** the ledger hash chain (SHA-256) and the HMAC attestations are already symmetric-collision
+  resistant under Grover; no change is planned. TLS to the broker, if any, is the operator's.

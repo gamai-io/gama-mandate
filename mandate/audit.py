@@ -31,9 +31,11 @@ def verify_bundle(bundle: dict, signers_path: str, log_signers_path: str,
                   pq_witness_keys: list[str] | None = None,
                   witness_quorum: int = 0,
                   require_coverage: bool = False,
-                  expect_signers_sha256: str | None = None) -> dict:
+                  expect_signers_sha256: str | None = None,
+                  pq_public_keys: list[str] | None = None) -> dict:
     envelope = export.verify_bundle(bundle, signers_path,
-                                    revoked_path=revoked_path)
+                                    revoked_path=revoked_path,
+                                    pq_public_keys=pq_public_keys)
     receipt = (bundle or {}).get("receipt") or {}
     trust = {"allowed_signers": signers_digest(signers_path),
              "log_signers": signers_digest(log_signers_path)}
@@ -157,11 +159,13 @@ def verify_bundle_file(path: str, signers_path: str, log_signers_path: str,
                        pq_witness_keys: list[str] | None = None,
                        witness_quorum: int = 0,
                        require_coverage: bool = False,
-                       expect_signers_sha256: str | None = None) -> dict:
+                       expect_signers_sha256: str | None = None,
+                       pq_public_keys: list[str] | None = None) -> dict:
     return verify_bundle(core.load_json(path), signers_path,
                          log_signers_path, revoked_path=revoked_path,
                          witness_signers_path=witness_signers_path,
                          pq_witness_keys=pq_witness_keys,
                          witness_quorum=witness_quorum,
                          require_coverage=require_coverage,
-                         expect_signers_sha256=expect_signers_sha256)
+                         expect_signers_sha256=expect_signers_sha256,
+                         pq_public_keys=pq_public_keys)

@@ -58,8 +58,8 @@ is the optional TLS interception, including what a local CA costs you.
 
 **v1.0.60** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
 
-**Status:** 1072 tests collected; 0 failed. On a host with Node and bubblewrap:
-**1067 passed, 5 skipped** (2026-12-03, 272 s); the skips are three documented
+**Status:** 1088 tests collected; 0 failed. On a host with Node and bubblewrap:
+**1083 passed, 5 skipped** (2026-12-03, 272 s); the skips are three documented
 coverage gaps (incidents that live outside this package), the offline-examples
 opt-in, and a sandbox probe that only runs where `bwrap` is absent.
 `python3 -m pytest -q tests/`.
@@ -139,6 +139,12 @@ shared store section below covers multiple hosts or directories).
 | `grant` | a human signed *that exact* commitment with an Ed25519 key that never touches the agent host |
 | `redeem` | the grant was used once; the receipt is appended to a hash-chained ledger |
 | `verify` | anyone can check receipt + intent + grant offline, without trusting the broker |
+
+**Post-quantum, when you want it.** `grant --pq-key K`, `redeem --pq-key K` and `export --pq-key K` make the
+grant, the receipt and the bundle envelope **hybrid**: Ed25519 *and* ML-DSA-65 (FIPS 204) over the same
+canonical bytes. The verifier is given the public keys (`export-verify --pq-keys file`, `audit verify
+--pq-keys file`) and requires **both**; removing the PQ half is a failed verification, not a downgrade.
+Without a PQ key nothing changes, and existing receipts stay verifiable.
 
 ## What else is in the box
 

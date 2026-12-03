@@ -382,11 +382,13 @@ def _cmd_export(args) -> int:
             key_path=args.key, signer=args.signer,
             sth=_read(args.sth) if args.sth else None,
             witness_state=(_read(args.witness_state)
-                           if args.witness_state else None))
+                           if args.witness_state else None),
+            pq_key_path=getattr(args, "pq_key", None))
         _emit(bundle, args.out)
         return 0
     result = mexport.verify_bundle_file(args.bundle, args.signers,
-                                        revoked_path=args.revoked)
+                                        revoked_path=args.revoked,
+                                        pq_public_keys=_pq_keys(getattr(args, "pq_keys", None)))
     _emit(result, None)
     return 0 if result.get("valid") else 1
 
@@ -484,6 +486,8 @@ def main(argv=None) -> int:
     p_grant.add_argument("--proposal", required=True)
     p_grant.add_argument("--approver", required=True)
     p_grant.add_argument("--key", required=True)
+    p_grant.add_argument("--pq-key", dest="pq_key", default=None,
+                         help="ML-DSA-65 key; makes the grant hybrid (Ed25519 + ML-DSA)")
     p_grant.add_argument("--idp", default=None, help="OIDC id token to bind into the grant")
     p_grant.add_argument("--idp-key", dest="idp_key", default=None)
     p_grant.add_argument("--ttl", type=int, default=900)
@@ -503,6 +507,8 @@ def main(argv=None) -> int:
                           help="name of this broker; required when the grant is bound "
                                "to an audience (grant --audience)")
     p_redeem.add_argument("--key", default=None, help="sign the receipt")
+    p_redeem.add_argument("--pq-key", dest="pq_key", default=None,
+                          help="ML-DSA-65 key; makes the receipt hybrid (Ed25519 + ML-DSA)")
     p_redeem.add_argument("--signer", default=None)
     p_redeem.add_argument("--instructions", default=None,
                           help="store of signed instructions the intent may cite")
@@ -1130,11 +1136,15 @@ def main(argv=None) -> int:
                             "proof checked against its own root proves nothing")
     p_exp.add_argument("--witness-state", dest="witness_state", default=None)
     p_exp.add_argument("--key", required=True)
+    p_exp.add_argument("--pq-key", dest="pq_key", default=None,
+                       help="ML-DSA-65 key; makes the bundle envelope hybrid")
     p_exp.add_argument("--signer", default=None)
     p_exp.add_argument("--out", default=None)
 
     p_ev = sub.add_parser("export-verify")
     p_ev.add_argument("--bundle", required=True)
+    p_ev.add_argument("--pq-keys", dest="pq_keys", default=None,
+                      help="file with allowed ML-DSA-65 keys; a hybrid bundle requires it")
 
     p_mcp = sub.add_parser("mcp")
     mcp_sub = p_mcp.add_subparsers(dest="mcp_cmd")
@@ -1250,6 +1260,8 @@ def main(argv=None) -> int:
                       action="store_true", help="reject receipts without a coverage class")
     p_av.add_argument("--witness-quorum", dest="witness_quorum", type=int, default=0,
                       help="require N distinct witnesses on the same tree head (0 = off)")
+    p_av.add_argument("--pq-keys", dest="pq_keys", default=None,
+                      help="file with allowed ML-DSA-65 keys (one per line); a hybrid bundle requires it")
     p_av.add_argument("--expect-signers-sha256", dest="expect_signers_sha256", default=None,
                       help="fail unless --signers hashes to this (pins the trust root out of band; "
                            "`mandate audit trust` prints it)")
@@ -1347,7 +1359,8 @@ def main(argv=None) -> int:
                 commitment_alg=_alg, commitment_salt=_salt,
                 approver_identity=_identity,
                 confirmation=_confirmation)
-            _emit(core.make_grant(grant_core, args.key), args.out)
+            _emit(core.make_grant(grant_core, args.key,
+                                  pq_key_path=getattr(args, "pq_key", None)), args.out)
             return 0
 
         if args.cmd == "confirm":
@@ -1424,6 +1437,7 @@ def main(argv=None) -> int:
                 sign_key=getattr(args, "key", None),
                 signer=getattr(args, "signer", None),
                 signer_cmd=getattr(args, "signer_cmd", None),
+                pq_key=getattr(args, "pq_key", None),
                 observe=getattr(args, "observe", False),
                 instruction_store=getattr(args, "instructions", None) or "")
             _emit(receipt, None)
@@ -2706,7 +2720,8 @@ def main(argv=None) -> int:
                         pq_witness_keys=_pq_keys(getattr(args, "pq_witness_keys", None)),
                         witness_quorum=int(getattr(args, "witness_quorum", 0) or 0),
                         require_coverage=bool(getattr(args, "require_coverage", False)),
-                        expect_signers_sha256=getattr(args, "expect_signers_sha256", None))
+                        expect_signers_sha256=getattr(args, "expect_signers_sha256", None),
+                        pq_public_keys=_pq_keys(getattr(args, "pq_keys", None)))
                     _emit(result, None)
                     return 0 if result.get("valid") else 1
             except (core.MandateError, OSError, ValueError) as exc:
