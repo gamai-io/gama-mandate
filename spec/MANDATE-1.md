@@ -1,8 +1,9 @@
 # MANDATE-1
 
-## Stability (1.0)
+## Stability (1.1)
 
-This format is frozen at 1.0.0. A record produced by any 1.x release must verify under any
+This format is frozen at 1.0.0; 1.1.0 adds an **optional** hybrid signature field and changes nothing that
+existed before (a 1.0 reader ignores unknown fields and a 1.0 artifact verifies unchanged). A record produced by any 1.x release must verify under any
 later 1.x, and under 2.x unless a major release says otherwise. Refusal codes are part of the
 format; adding one is a minor change, renaming one is not allowed.
 
@@ -110,6 +111,35 @@ Rules:
   weaker class is refused — the refusal is written to the ledger as a `control` entry.
 - An unknown value is refused everywhere (`E_COVERAGE`).
 
+## Hybrid signatures (1.1, optional)
+
+An artifact may carry a second, post-quantum signature. The field is optional and its absence is not an error;
+its presence changes the verdict rule for a verifier that was given ML-DSA keys.
+
+| artifact | field | algorithm | signs |
+|---|---|---|---|
+| grant | `sig_pq` | `ml-dsa-65` | `jcs(grant)` — the same bytes `sig` covers |
+| receipt | `body.signature_pq` | `ml-dsa-65` | `jcs(body \ {prev, signature, signature_pq, signer, signer_backend, signer_command, ledger_head})` |
+| bundle | `signature.pq` | `ml-dsa-65` | `jcs(bundle \ signature)` |
+
+Field shape:
+```json
+{"alg": "ml-dsa-65",
+ "public_key": "<base64 of the raw 1952-byte ML-DSA-65 public key>",
+ "signature": "<base64>"}
+```
+
+**Rule — both or nothing.** A verifier that is configured with a set of allowed ML-DSA public keys:
+
+1. accepts an artifact only when *every* signature it carries verifies (Ed25519 **and** ML-DSA);
+2. rejects an artifact whose PQ half is absent (a stripped half must not pass as classic-only);
+3. rejects an artifact whose PQ public key is not in the allowed set;
+4. rejects an artifact whose PQ half is present when no keys were supplied (it cannot decide, and "cannot
+   decide" is not "ok").
+
+A verifier without ML-DSA support reports such an artifact as **undecidable** (exit code 2 in
+`spec/verify_offline.py`), never as valid. The full check is `spec/verify_hybrid.py`.
+
 ## Replay
 `mandate replay --bundle b.json [--policy p.json]` re-derives the decision: `commitment`,
 `render_hash`, `result_hash`, `policy_digest`, `taint` and a fresh `check()`. Failure codes:
@@ -170,6 +200,30 @@ python3 spec/verify_offline.py --grant spec/vectors/grant.json \
 A **second implementation** in another language and on another crypto library:
 `spec/verify_offline.js` (Node standard library, OpenSSL Ed25519) performs the same
 checks and is run against the same vectors in the test suite.
+
+### Hybrid artifacts
+
+`verify_offline.py` cannot decide a hybrid artifact (ML-DSA is not in the standard
+library) and says so with exit code **2**. The full check is a separate, small program:
+
+```bash
+python3 spec/verify_hybrid.py --grant spec/vectors/hybrid/grant.json \
+    --intent spec/vectors/hybrid/intent.json \
+    --signers spec/vectors/hybrid/allowed_signers \
+    --receipt spec/vectors/hybrid/receipt.json \
+    --pq-keys spec/vectors/hybrid/pq.pub \
+    --bundle spec/vectors/hybrid/bundle.json
+# ok: true, exit 0
+```
+
+The four vectors in `spec/vectors/hybrid/` are the contract:
+
+| file | expected | why |
+|---|---|---|
+| `grant.json` | ok, exit 0 | both signatures verify |
+| `grant-stripped.json` | fail, exit 1 | PQ half removed: a classic-only artifact fails when keys are required |
+| `grant-pq-tampered.json` | fail, exit 1 | the ML-DSA signature does not cover the claim |
+| `verify_offline.py` on any of them | **undecidable**, exit 2 | stated limit, not a pass |
 
 The vectors in `spec/vectors/` include a tampered intent (amount changed after
 approval) and a forged receipt, each of which must fail. This is a **second

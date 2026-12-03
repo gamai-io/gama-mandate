@@ -490,6 +490,14 @@ def verify(grant_path, intent_path, signers_path, receipt_path,
     if not ok:
         errors.append(why)
 
+    # A hybrid artifact carries a second, ML-DSA-65 signature. This file deliberately implements nothing
+    # outside the Python standard library, and ML-DSA is not in it - so the honest answer is "cannot decide",
+    # never "ok". `spec/verify_hybrid.py` does the full check with the `cryptography` package.
+    if grant_obj.get("sig_pq"):
+        checks.append({"check": "grant_signature_pq", "ok": None,
+                       "detail": "hybrid PQ half present; not implemented in this dependency-free "
+                                 "verifier (use spec/verify_hybrid.py)"})
+
     entries = allowed_keys(signers_path)
     approver = str(core.get("approver") or "")
     entries_all = entries
@@ -543,7 +551,9 @@ def verify(grant_path, intent_path, signers_path, receipt_path,
         if not bound:
             errors.append("receipt is for a different commitment")
 
-    return {"ok": not errors, "checks": checks, "errors": errors}
+    undecidable = any(c.get("ok") is None for c in checks)
+    return {"ok": not errors and not undecidable, "undecidable": undecidable,
+            "checks": checks, "errors": errors}
 
 
 def main(argv=None):
@@ -563,6 +573,8 @@ def main(argv=None):
         print(json.dumps({"ok": False, "errors": [str(exc)]}, indent=1))
         return 1
     print(json.dumps(result, indent=1, sort_keys=True))
+    if result.get("undecidable"):
+        return 2          # cannot decide: a hybrid artifact and no ML-DSA in this verifier
     return 0 if result["ok"] else 1
 
 

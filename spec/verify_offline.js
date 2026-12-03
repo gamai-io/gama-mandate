@@ -316,6 +316,15 @@ function main() {
   const [sigOk, sigWhy] = verifySig(grantObj.sig || "", jcs(core) + "\n", "mandate");
   check("grant_signature", sigOk, sigWhy);
 
+  // A hybrid artifact carries an ML-DSA-65 half that this file does not implement. The honest answer is
+  // "cannot decide" (exit 2), never "ok" - the same rule as the Python verifier.
+  let undecidable = false;
+  if (grantObj.sig_pq) {
+    checks.push({ check: "grant_signature_pq", ok: null,
+                  detail: "hybrid PQ half present; not implemented in this dependency-free verifier" });
+    undecidable = true;
+  }
+
   const entries = allowedEntries(signersPath);
   const approver = core.approver || "";
   let embedded;
@@ -355,7 +364,9 @@ function main() {
           `commitment ${body.commitment}`);
   }
 
-  console.log(JSON.stringify({ ok: errors.length === 0, checks, errors }, null, 1));
+  console.log(JSON.stringify({ ok: errors.length === 0 && !undecidable, undecidable,
+                               checks, errors }, null, 1));
+  if (undecidable) return 2;
   return errors.length === 0 ? 0 : 1;
 }
 

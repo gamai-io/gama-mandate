@@ -12,6 +12,15 @@
 - `RECEIPT_SIGN_EXCLUDE` now excludes `signature_pq` from the signed body - the signature field cannot be part
   of what is signed, or verification would disagree with issuance.
 
+- **SIEM export**: `mandate interop --format ocsf|otel` maps a receipt to one OCSF API Activity event
+  (class 6003) or an OTel span with the `gen_ai.*` attributes, carrying the decision, the commitment and the
+  receipt digest - and none of the effect's contents. The research of 2026-12-03 found no standard "agent
+  action record"; OCSF + OTel is what buyers already ingest, so the export is a mapping, not a compliance claim.
+- **Spec 1.1** with an optional hybrid signature (grant `sig_pq`, receipt `signature_pq`, envelope
+  `signature.pq`), four vectors under `spec/vectors/hybrid/`, and `spec/verify_hybrid.py` for the full check.
+  `spec/verify_offline.py` and `.js` now answer **undecidable** (exit 2) for a hybrid artifact instead of
+  silently accepting the Ed25519 half - a stripped PQ half must not pass.
+
 ## 1.0.60 — 2026-12-03
 
 - **`ua_flip` compares the closest pair.** It used `abs(min(desktop) - min(mobile))`, so a client that

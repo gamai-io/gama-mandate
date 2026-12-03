@@ -1,0 +1,29 @@
+{
+ "actor": {
+  "agent": "agent@example"
+ },
+ "effect": {
+  "amount": {
+   "currency": "BAM",
+   "value": 1170.0
+  },
+  "kind": "payment.send",
+  "params": {
+   "ref": "faktura-77"
+  },
+  "target": "Example Supplier"
+ },
+ "nonce": "hybrid-vector-1",
+ "provenance": [
+  {
+   "covers": [
+    "target",
+    "amount"
+   ],
+   "source": "erp:vendor:1",
+   "type": "data_ref"
+  }
+ ],
+ "requested_by": "approver",
+ "v": 1
+}

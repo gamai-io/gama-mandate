@@ -1,0 +1,17 @@
+{
+ "grant": {
+  "agent": "agent@example",
+  "approver": "approver",
+  "audience": "",
+  "commitment": "sha256:49cee1a2ee4067ed1e5d2e2ef8507aa42aff28b928430741c91b9201465fb997",
+  "nonce": "aca164cfd16c4419891fe022d3d2b92a",
+  "policy_digest": "",
+  "render_hash": "e26b7052ee91994c4c7e53bdf8402be1abc4cc1343cd9f7c33828904f0f4c2eb",
+  "scope": {
+   "max_uses": 1,
+   "not_after": 1796335453
+  },
+  "v": 1
+ },
+ "sig": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgiyhM8g7l2RkF+LCwoGoxG+xY+z\nVx9wfUexz/phD/NLoAAAAHbWFuZGF0ZQAAAAAAAAAGc2hhNTEyAAAAUwAAAAtzc2gtZWQy\nNTUxOQAAAEB/ilEft9BOPaBCpE7lzEML9u3l0mUiy/VX0UCSwoOf1aDM0xzVGyMQb+grpw\nKL9s3fzBxYYct1BS9pwuv1VTAI\n-----END SSH SIGNATURE-----\n"
+}

@@ -58,8 +58,8 @@ is the optional TLS interception, including what a local CA costs you.
 
 **v1.0.60** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
 
-**Status:** 1088 tests collected; 0 failed. On a host with Node and bubblewrap:
-**1083 passed, 5 skipped** (2026-12-03, 272 s); the skips are three documented
+**Status:** 1103 tests collected; 0 failed. On a host with Node and bubblewrap:
+**1098 passed, 5 skipped** (2026-12-03, 272 s); the skips are three documented
 coverage gaps (incidents that live outside this package), the offline-examples
 opt-in, and a sandbox probe that only runs where `bwrap` is absent.
 `python3 -m pytest -q tests/`.
@@ -153,6 +153,7 @@ Each of these produces or protects the same receipt; none of them is a second pr
 | piece | what it adds | doc |
 |---|---|---|
 | **broker** | the agent never holds the payment credential | [`docs/BROKER.md`](docs/BROKER.md) |
+| **interop** | the same decision as an OCSF event and an OTel span, so a SIEM ingests it without custom parsing | `mandate interop --help` |
 | **warden** | an external freeze you can prove (cgroup/VM), signed stops, quarantine | `mandate warden --help` |
 | **egress + firewall** | deny-by-default proxy; secrets do not leave, instructions do not enter (31+18 patterns, 75-case corpus) | [`docs/FIREWALL_COMPARE.md`](docs/FIREWALL_COMPARE.md) |
 | **TLS interception** | optional: scan HTTPS bodies with a local CA | [`docs/TLS_INTERCEPT.md`](docs/TLS_INTERCEPT.md) |

@@ -1146,6 +1146,12 @@ def main(argv=None) -> int:
     p_ev.add_argument("--pq-keys", dest="pq_keys", default=None,
                       help="file with allowed ML-DSA-65 keys; a hybrid bundle requires it")
 
+    p_io = sub.add_parser("interop", help="export a receipt as an OCSF event or an OTel span")
+    p_io.add_argument("--receipt", required=True)
+    p_io.add_argument("--format", default="ocsf", choices=["ocsf", "otel"])
+    p_io.add_argument("--service", default="gama-mandate", help="service.name for the OTel export")
+    p_io.add_argument("--out", default=None)
+
     p_mcp = sub.add_parser("mcp")
     mcp_sub = p_mcp.add_subparsers(dest="mcp_cmd")
     p_ml = mcp_sub.add_parser("lock")
@@ -2674,6 +2680,17 @@ def main(argv=None) -> int:
                 return 3
             _emit(report, args.out)
             return 0 if ok else 1
+
+        if args.cmd == "interop":
+            from . import interop
+            receipt = core.load_json(args.receipt)
+            fn = interop.FORMATS.get(args.format)
+            if fn is None:
+                _emit({"error": "UnknownFormat", "message": args.format}, None)
+                return 2
+            out = fn(receipt, service_name=args.service) if args.format == "otel" else fn(receipt)
+            _emit(out, args.out)
+            return 0
 
         if args.cmd == "audit":
             from . import audit as maudit
