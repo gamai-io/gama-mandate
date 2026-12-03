@@ -37,6 +37,14 @@ python3 tools/verify_pypi.py --tag v0.68.7
 It rebuilds, normalizes, downloads the PyPI JSON and compares SHA-256 per file.
 Exit 0 means every published file is byte-identical to this rebuild.
 
+## What the two releases of 2026-12-03 measured
+
+`gama-mandate 1.0.60` and `gamai-tripwire 0.9.9` were published through the token workflow, which did not set
+`SOURCE_DATE_EPOCH`, so their container bytes differ from a rebuild while the files inside are identical
+(tripwire: 0 of 81 sdist members differ). That is fixed in `.github/workflows/publish-external.yml` - the
+build now exports the commit timestamp - so releases after this date match byte-for-byte. These two match by
+contents, and the repository READMEs say so rather than claiming the stronger thing.
+
 ## What this does and does not prove
 
 - Proves: the artifact on PyPI matches this source tree, not just its version.
