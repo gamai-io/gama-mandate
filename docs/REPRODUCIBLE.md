@@ -17,6 +17,17 @@ build installs the same backend. `tools/normalize_sdist.py` rewrites the sdist's
 tar/gzip headers with that timestamp (build backends still stamp directories and
 `PKG-INFO` with the wall clock).
 
+### Known advisories in the pinned backend
+
+`setuptools==78.1.0` carries three published advisories (path traversal in `PackageIndex`, a `MANIFEST.in`
+exclusion bypass, and a Windows path escape via `namespace_packages.txt`), all of them **build-time**: they
+need a hostile source tree or a hostile dependency resolution while building, not a hostile runtime input.
+
+The pin is kept for the 1.0.59 line because that is the backend that produced the published wheel (its
+`WHEEL` file says `Generator: setuptools (78.1.0)`, checked 2026-12-03); changing it would silently break the
+"rebuild this version byte-for-byte" promise this page makes. The bump to a patched setuptools ships with the
+next version, where the old artifacts are not supposed to reproduce anyway.
+
 ## Check against PyPI
 
 ```bash
