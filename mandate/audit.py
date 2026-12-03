@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import hashlib
-import os
 
 from . import core, export
 from . import log as mlog
