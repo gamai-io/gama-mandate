@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.62 — 2026-12-04
+
+- **Trusted publishing works again after the repository rename.** The PyPI trusted publisher still named
+  `gamai-io/mandate`, so 1.0.62's predecessor was refused by the OIDC exchange (`invalid-publisher`) and
+  had to go out with the account token, without an attestation. The publisher now names
+  `gamai-io/gama-mandate` with `release.yml` and no environment, and this release is published by CI with
+  PEP 740 attestations. Verify with `mandate provenance --version 1.0.62`.
+- No code change: 1.0.62 is 1.0.61 plus the corrected supply-chain records.
+
 ## 1.0.61 — 2026-12-04
 
 - **`spec/verify_hybrid.py` checks both halves on every artifact.** A receipt or a bundle that carried only
