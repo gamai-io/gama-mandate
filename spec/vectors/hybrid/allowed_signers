@@ -1,2 +1,2 @@
-approver namespaces="mandate,mandate-export" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIsoTPIO5dkZBfiwsKBqMRvsWPs1cfcH1Hsc/6YQ/zS6 root@vmi3557242
-log1 namespaces="mandate-log" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMTnwoMD/a3HvHhlhCNyhqb1JZQrT/6INjDI1JDjt3zL root@vmi3557242
+approver namespaces="mandate,mandate-export" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKed0gzq1RXO0hH+bws6PvWtO+b7ymNwSvoPXAIfX17e root@vmi3557242
+log1 namespaces="mandate-log" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGAbXZsEPvyLz7JMQPzvbJaDDRRDEXAbHNAOyEx7DjJ4 root@vmi3557242

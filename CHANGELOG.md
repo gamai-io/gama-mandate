@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **`spec/verify_hybrid.py` checks both halves on every artifact.** A receipt or a bundle that carried only
+  the PQ half was accepted (reproduced: forged receipt -> exit 0); an artifact whose `sig_pq.alg` said
+  `ed25519` passed, expiry was ignored, a duplicate JSON key was read by the last value, a `null` grant
+  crashed with a traceback and an unreadable `--revoked` file failed open. Now: SSHSIG + ML-DSA-65 on the
+  grant, receipt and bundle, `scope.not_before`/`not_after` enforced with an hour of clock skew
+  (`max_uses` is reported as undecidable without a counter), strict JSON, fail-closed revocation, and
+  exit 2 (undecidable) when the ML-DSA module is missing. The hybrid vectors got a ten-year TTL - they had
+  expired the day after they were generated, which is exactly what the new expiry check catches.
+
 - **Hybrid receipts and bundles (Ed25519 + ML-DSA-65).** `grant`, `redeem` and `export` take `--pq-key`; the
   grant, the receipt body and the bundle envelope then carry a second signature over the same canonical bytes.
   Verification takes `--pq-keys` (or `pq_public_keys=` in the API) and requires **both** halves: an artifact

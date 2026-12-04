@@ -1,0 +1,20 @@
+{
+ "actor": {
+  "agent": "a@example"
+ },
+ "effect": {
+  "amount": {
+   "currency": "BAM",
+   "value": 10.0
+  },
+  "kind": "payment.send",
+  "params": {
+   "ref": "x"
+  },
+  "target": "T"
+ },
+ "nonce": "n1",
+ "provenance": [],
+ "requested_by": "approver",
+ "v": 1
+}

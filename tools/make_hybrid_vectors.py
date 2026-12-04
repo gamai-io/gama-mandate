@@ -69,7 +69,9 @@ def main() -> int:
                                      encoding="utf-8")
 
     proposal = core.propose(intent)
-    grant_core = core.build_grant_core(proposal["commitment"], "approver", ttl_s=3600,
+    # The vectors must stay usable: a one-hour grant made the "valid grant" fixture expired the next day,
+    # and a verifier that checks `scope.not_after` (spec/verify_hybrid.py does) then rightly refuses it.
+    grant_core = core.build_grant_core(proposal["commitment"], "approver", ttl_s=10 * 365 * 24 * 3600,
                                        render_hash=proposal["render_hash"],
                                        agent="agent@example")
     grant = core.make_grant(grant_core, approver, pq_key_path=pq_key)
