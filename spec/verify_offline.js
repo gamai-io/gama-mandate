@@ -9,7 +9,8 @@
 //        --intent spec/vectors/intent.json --signers spec/vectors/allowed_signers \
 //        --receipt spec/vectors/receipt.json
 //
-// Exit 0 = every check passed, 1 = at least one failed, 2 = usage.
+// Exit 0 = every check passed, 1 = at least one failed, 2 = cannot decide (a hybrid
+// artifact whose ML-DSA half is not in Node's standard library).
 "use strict";
 const crypto = require("crypto");
 const fs = require("fs");
@@ -155,12 +156,19 @@ function verifySig(armored, payload, namespace) {
   if (parsed.namespace !== namespace) {
     return [false, `namespace is ${parsed.namespace}, expected ${namespace}`];
   }
-  const digest = crypto.createHash(parsed.hash).update(payload, "utf8").digest();
-  const toSign = Buffer.concat([Buffer.from("SSHSIG"), sshString(Buffer.from(parsed.namespace)),
-                                sshString(parsed.reserved), sshString(Buffer.from(parsed.hash)),
-                                sshString(digest)]);
-  return ed25519Verify(parsed.publicKey, parsed.signature, toSign)
-    ? [true, "signature verifies"] : [false, "signature does not verify"];
+  // Two conventions exist: 1.0.10+ signs the exact canonical bytes, earlier releases signed
+  // `payload + "\n"`. Try the exact bytes first and keep accepting the legacy newline so an old
+  // record still verifies; nothing else is accepted. This mirrors the Python signer.
+  for (const text of [payload, payload + "\n"]) {
+    const digest = crypto.createHash(parsed.hash).update(text, "utf8").digest();
+    const toSign = Buffer.concat([Buffer.from("SSHSIG"), sshString(Buffer.from(parsed.namespace)),
+                                  sshString(parsed.reserved), sshString(Buffer.from(parsed.hash)),
+                                  sshString(digest)]);
+    if (ed25519Verify(parsed.publicKey, parsed.signature, toSign)) {
+      return [true, "signature verifies"];
+    }
+  }
+  return [false, "signature does not verify"];
 }
 
 // --------------------------------------------------------------- Mandate-1
@@ -291,6 +299,71 @@ function authorized(entries, approver, embedded, namespace, revoked) {
   return [false, "signature key is not authorised (namespace/validity/revocation)"];
 }
 
+// ------------------------------------------------------- scope and halves
+// Two clocks never agree exactly; a grant is not "expired" because a verifier is an hour fast.
+const CLOCK_SKEW_S = 3600;
+
+function isoStamp(seconds) {
+  return new Date(Number(seconds) * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+// The moment at which the grant's window is judged. `--now` wins; otherwise a receipt's own `body.ts`
+// is the moment the grant was exercised (judging a historical record against today's clock would call
+// every old-but-valid record "expired"). A bare grant is judged against the wall clock.
+function scopeMoment(receipt, nowArg) {
+  if (nowArg !== undefined && nowArg !== null && nowArg !== "") {
+    const n = Number(nowArg);
+    if (!Number.isFinite(n)) throw new Error("invalid --now");
+    return n;
+  }
+  if (receipt && receipt.body && typeof receipt.body === "object") {
+    const ts = receipt.body.ts;
+    if (typeof ts === "number" && Number.isFinite(ts)) return ts;
+  }
+  return Date.now() / 1000;
+}
+
+function scopeCheck(core, moment, checks, errors) {
+  const scope = core.scope;
+  if (!scope || typeof scope !== "object" || Array.isArray(scope)) return;
+  const start = scope.not_before;
+  if (start !== undefined && start !== null) {
+    if (typeof start !== "number" || !Number.isFinite(start)) {
+      checks.push({ check: "grant_scope_not_before", ok: false,
+                    detail: `scope.not_before is not a number: ${JSON.stringify(start)}` });
+      errors.push("grant: scope.not_before is not a number");
+    } else if (moment < start - CLOCK_SKEW_S) {
+      checks.push({ check: "grant_scope_not_before", ok: false,
+                    detail: `grant is not valid before ${isoStamp(start)} (checked at ${isoStamp(moment)})` });
+      errors.push(`grant: not valid before ${isoStamp(start)}`);
+    } else {
+      checks.push({ check: "grant_scope_not_before", ok: true,
+                    detail: `valid from ${isoStamp(start)}` });
+    }
+  }
+  const end = scope.not_after;
+  if (end !== undefined && end !== null) {
+    if (typeof end !== "number" || !Number.isFinite(end)) {
+      checks.push({ check: "grant_scope_not_after", ok: false,
+                    detail: `scope.not_after is not a number: ${JSON.stringify(end)}` });
+      errors.push("grant: scope.not_after is not a number");
+    } else if (moment > end + CLOCK_SKEW_S) {
+      checks.push({ check: "grant_scope_not_after", ok: false,
+                    detail: `grant expired at ${isoStamp(end)} (checked at ${isoStamp(moment)})` });
+      errors.push(`grant: expired at ${isoStamp(end)}`);
+    } else {
+      checks.push({ check: "grant_scope_not_after", ok: true,
+                    detail: `valid until ${isoStamp(end)}` });
+    }
+  }
+}
+
+// The one honest answer this file can give about an ML-DSA half: it cannot check it.
+function pqUnverifiable(label, checks) {
+  checks.push({ check: `${label}_pq`, ok: null,
+                detail: "hybrid PQ half present; not implemented in this dependency-free verifier" });
+}
+
 // --------------------------------------------------------------------- CLI
 function arg(name, fallback) {
   const i = process.argv.indexOf(name);
@@ -298,10 +371,16 @@ function arg(name, fallback) {
 }
 
 function main() {
+  if (process.argv.includes("--help") || process.argv.includes("-h")) {
+    console.log("usage: verify_offline.js --grant G --signers S [--intent I] [--receipt R] "
+                + "[--bundle B] [--revoked F] [--now EPOCH]");
+    return 0;
+  }
   const grantPath = arg("--grant");
   const signersPath = arg("--signers");
   if (!grantPath || !signersPath) {
-    console.error("usage: verify_offline.js --grant G --signers S [--intent I] [--receipt R]");
+    console.error("usage: verify_offline.js --grant G --signers S [--intent I] [--receipt R] "
+                  + "[--bundle B] [--revoked F] [--now EPOCH]");
     return 2;
   }
   const checks = [];
@@ -312,24 +391,45 @@ function main() {
   };
   const grantObj = readJson(grantPath);
   const core = grantObj.grant || {};
+  const receiptPath = arg("--receipt");
+  const receipt = receiptPath ? readJson(receiptPath) : null;
+  const signature = String(grantObj.sig || "");
+  const grantPq = grantObj.sig_pq;
 
-  const [sigOk, sigWhy] = verifySig(grantObj.sig || "", jcs(core) + "\n", "mandate");
+  // The classic half. An empty signature is a refusal, not a crash: a hybrid artifact that lost its
+  // Ed25519 half is a failure (exit 1), never "cannot decide".
+  let sigOk = false, sigWhy = "no classic half (SSHSIG is empty or absent)";
+  if (signature) {
+    try {
+      [sigOk, sigWhy] = verifySig(signature, jcs(core), "mandate");
+    } catch (exc) {
+      sigOk = false;
+      sigWhy = `malformed SSHSIG (${exc && exc.name || "error"})`;
+    }
+  }
   check("grant_signature", sigOk, sigWhy);
+  const classicOk = sigOk;
 
   // A hybrid artifact carries an ML-DSA-65 half that this file does not implement. The honest answer is
-  // "cannot decide" (exit 2), never "ok" - the same rule as the Python verifier.
+  // "cannot decide" (exit 2), never "ok" - the same rule as the Python verifier. A claim with no classic
+  // half is different: that artifact is broken, and exit 1 says so.
   let undecidable = false;
-  if (grantObj.sig_pq) {
-    checks.push({ check: "grant_signature_pq", ok: null,
-                  detail: "hybrid PQ half present; not implemented in this dependency-free verifier" });
-    undecidable = true;
+  if (grantPq !== undefined && grantPq !== null) {
+    if (!signature) {
+      checks.push({ check: "grant_classic_half", ok: false,
+                    detail: "a hybrid grant must carry both halves; the classic SSHSIG is absent" });
+      errors.push("hybrid grant: the classic half is missing");
+    } else if (classicOk) {
+      pqUnverifiable("grant_signature", checks);
+      undecidable = true;
+    }
   }
 
   const entries = allowedEntries(signersPath);
   const approver = core.approver || "";
   let embedded;
   try {
-    embedded = parseSshsig(grantObj.sig || "").publicKey;
+    embedded = parseSshsig(signature).publicKey;
   } catch (exc) {
     embedded = null;
   }
@@ -354,15 +454,60 @@ function main() {
     }
   }
 
-  const receiptPath = arg("--receipt");
-  if (receiptPath) {
-    const receipt = readJson(receiptPath);
-    const body = receipt.body || {};
+  let receiptHybrid = false;
+  if (receipt) {
+    const body = receipt.body && typeof receipt.body === "object" && !Array.isArray(receipt.body)
+      ? receipt.body : {};
+    if (body !== receipt.body) {
+      checks.push({ check: "receipt_body", ok: false, detail: "receipt has no body object" });
+      errors.push("receipt: no body object");
+    }
+    const receiptPq = body.signature_pq;
+    const receiptClassic = body.signature;
+    if (receiptPq !== undefined && receiptPq !== null) {
+      if (!receiptClassic) {
+        checks.push({ check: "receipt_classic_half", ok: false,
+                      detail: "a hybrid receipt must carry both halves; the classic signature is absent" });
+        errors.push("hybrid receipt: the classic half is missing");
+      } else {
+        receiptHybrid = true;
+        pqUnverifiable("receipt_signature", checks);
+        undecidable = true;
+      }
+    } else if (grantPq !== undefined && grantPq !== null && classicOk) {
+      // The grant was issued hybrid but the receipt shows only the classic half. Whether that half was
+      // stripped is exactly what a verifier without ML-DSA cannot tell.
+      receiptHybrid = true;
+      pqUnverifiable("receipt_signature", checks);
+      undecidable = true;
+    }
     check("receipt_hash", sha256hex(jcs(body)) === receipt.hash,
           `receipt hash ${sha256hex(jcs(body))} vs body`);
     check("receipt_bound_to_grant", body.commitment === core.commitment,
           `commitment ${body.commitment}`);
   }
+
+  const bundlePath = arg("--bundle");
+  if (bundlePath) {
+    const bundle = readJson(bundlePath);
+    const sig = bundle && typeof bundle.signature === "object" && bundle.signature !== null
+      ? bundle.signature : {};
+    if (sig.pq !== undefined && sig.pq !== null) {
+      if (!sig.value) {
+        checks.push({ check: "bundle_classic_half", ok: false,
+                      detail: "a hybrid bundle must carry both halves; the classic signature is absent" });
+        errors.push("hybrid bundle: the classic half is missing");
+      } else {
+        pqUnverifiable("bundle_signature", checks);
+        undecidable = true;
+      }
+    } else if (receiptHybrid || (grantPq !== undefined && grantPq !== null && classicOk)) {
+      pqUnverifiable("bundle_signature", checks);
+      undecidable = true;
+    }
+  }
+
+  scopeCheck(core, scopeMoment(receipt, arg("--now")), checks, errors);
 
   console.log(JSON.stringify({ ok: errors.length === 0 && !undecidable, undecidable,
                                checks, errors }, null, 1));

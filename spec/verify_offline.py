@@ -13,11 +13,16 @@ effect in the intent, and that a ledger entry is the hash of its own body.
         --signers spec/vectors/allowed_signers \
         --receipt spec/vectors/receipt.json
 
-Exit 0 = every check passed, 1 = at least one failed, 2 = usage.
+Exit 0 = every check passed, 1 = at least one failed, 2 = cannot decide (a
+hybrid artifact whose ML-DSA half is not in the standard library).
 
 Limits, stated here rather than discovered later: this checks signatures,
-commitments and the hash chain. It does not check that a nonce was claimed once
-(that needs the ledger) and it does not check a timestamp authority token.
+commitments, the hash chain and the grant's validity window. It does not check
+that a nonce was claimed once (that needs the ledger) and it does not check a
+timestamp authority token. The grant's `scope.not_before` / `scope.not_after`
+are judged at the receipt's `body.ts` when a receipt is supplied (the moment the
+grant was exercised); `--now` overrides that, and a bare grant is judged against
+the wall clock.
 """
 from __future__ import annotations
 
@@ -477,26 +482,119 @@ def authorised(entries, principal, blob, namespace, revoked, now):
     return False, "signature key is not authorised for %r (namespace/validity/revocation)" % principal
 
 
+# ------------------------------------------------------------- scope and halves
+#: two clocks never agree exactly; a grant is not "expired" because a verifier is an hour fast.
+CLOCK_SKEW_S = 3600
+
+
+def _stamp(seconds):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(seconds)))
+
+
+def _scope_moment(receipt, now):
+    """The moment at which the grant's window is judged.
+
+    An explicit `now` (CLI `--now`) wins. Otherwise, when a receipt is supplied, its own `body.ts` is the
+    moment the grant was exercised: judging a historical record against today's clock would call every
+    old-but-valid record "expired". A bare grant is judged against the wall clock.
+    """
+    if now is not None:
+        return float(now)
+    body = (receipt or {}).get("body")
+    if isinstance(body, dict):
+        ts = body.get("ts")
+        if isinstance(ts, (int, float)) and not isinstance(ts, bool):
+            return float(ts)
+    return time.time()
+
+
+def _scope_check(core, moment, checks, errors):
+    """`scope.not_before` / `scope.not_after`, if the signed grant carries them."""
+    scope = core.get("scope")
+    if not isinstance(scope, dict):
+        return
+    start = scope.get("not_before")
+    if start is not None:
+        if isinstance(start, bool) or not isinstance(start, (int, float)):
+            checks.append({"check": "grant_scope_not_before", "ok": False,
+                           "detail": "scope.not_before is not a number: %r" % (start,)})
+            errors.append("grant: scope.not_before is not a number")
+        elif moment < float(start) - CLOCK_SKEW_S:
+            checks.append({"check": "grant_scope_not_before", "ok": False,
+                           "detail": "grant is not valid before %s (checked at %s)"
+                                     % (_stamp(start), _stamp(moment))})
+            errors.append("grant: not valid before %s" % _stamp(start))
+        else:
+            checks.append({"check": "grant_scope_not_before", "ok": True,
+                           "detail": "valid from %s" % _stamp(start)})
+    end = scope.get("not_after")
+    if end is not None:
+        if isinstance(end, bool) or not isinstance(end, (int, float)):
+            checks.append({"check": "grant_scope_not_after", "ok": False,
+                           "detail": "scope.not_after is not a number: %r" % (end,)})
+            errors.append("grant: scope.not_after is not a number")
+        elif moment > float(end) + CLOCK_SKEW_S:
+            checks.append({"check": "grant_scope_not_after", "ok": False,
+                           "detail": "grant expired at %s (checked at %s)"
+                                     % (_stamp(end), _stamp(moment))})
+            errors.append("grant: expired at %s" % _stamp(end))
+        else:
+            checks.append({"check": "grant_scope_not_after", "ok": True,
+                           "detail": "valid until %s" % _stamp(end)})
+
+
+def _pq_unverifiable(label, checks):
+    """The one honest answer this file can give about an ML-DSA half: it cannot check it."""
+    checks.append({"check": "%s_pq" % label, "ok": None,
+                   "detail": "hybrid PQ half present; not implemented in this dependency-free "
+                             "verifier (use spec/verify_hybrid.py)"})
+
+
 # ------------------------------------------------------------------------- CLI
 def verify(grant_path, intent_path, signers_path, receipt_path,
-           namespace="mandate", revoked_path=None, revoke_now=None):
+           namespace="mandate", revoked_path=None, revoke_now=None, now=None,
+           bundle_path=None):
     grant_obj = _load(grant_path)
+    receipt = _load(receipt_path) if receipt_path else None
     checks, errors = [], []
+    if not isinstance(grant_obj, dict):
+        raise ValueError("grant document is not an object")
     core = grant_obj.get("grant") or {}
+    if not isinstance(core, dict):
+        raise ValueError("grant['grant'] is not an object")
+    if receipt is not None and not isinstance(receipt, dict):
+        checks.append({"check": "receipt_document", "ok": False,
+                       "detail": "receipt document is not an object"})
+        errors.append("receipt document is not an object")
+        receipt = None
     signature = str(grant_obj.get("sig") or "")
+    grant_pq = grant_obj.get("sig_pq")
 
-    ok, why = sshsig_verify(signature, jcs(core), namespace)   # both conventions inside
+    # The classic half of the grant. An empty signature is a refusal, not a crash: a hybrid artifact that
+    # lost its Ed25519 half is a failure (exit 1), never "cannot decide".
+    if not signature:
+        ok, why = False, "no classic half (SSHSIG is empty or absent)"
+    else:
+        try:
+            ok, why = sshsig_verify(signature, jcs(core), namespace)   # both conventions inside
+        except (ValueError, TypeError) as exc:
+            ok, why = False, "malformed SSHSIG (%s)" % type(exc).__name__
     checks.append({"check": "grant_signature", "ok": ok, "detail": why})
     if not ok:
         errors.append(why)
+    classic_ok = ok
 
     # A hybrid artifact carries a second, ML-DSA-65 signature. This file deliberately implements nothing
     # outside the Python standard library, and ML-DSA is not in it - so the honest answer is "cannot decide",
-    # never "ok". `spec/verify_hybrid.py` does the full check with the `cryptography` package.
-    if grant_obj.get("sig_pq"):
-        checks.append({"check": "grant_signature_pq", "ok": None,
-                       "detail": "hybrid PQ half present; not implemented in this dependency-free "
-                                 "verifier (use spec/verify_hybrid.py)"})
+    # never "ok". `spec/verify_hybrid.py` does the full check with the `cryptography` package. A claim with no
+    # classic half is different: that artifact is broken, and exit 1 says so.
+    if grant_pq is not None:
+        if not signature:
+            checks.append({"check": "grant_classic_half", "ok": False,
+                           "detail": "a hybrid grant must carry both halves; the classic SSHSIG is absent"})
+            errors.append("hybrid grant: the classic half is missing")
+        elif classic_ok:
+            _pq_unverifiable("grant_signature", checks)
 
     entries = allowed_keys(signers_path)
     approver = str(core.get("approver") or "")
@@ -536,9 +634,30 @@ def verify(grant_path, intent_path, signers_path, receipt_path,
         if not same_hash:
             errors.append("render hash does not match the intent")
 
-    if receipt_path:
-        receipt = _load(receipt_path)
-        body = receipt.get("body") or {}
+    receipt_hybrid = False
+    if receipt is not None:
+        body = receipt.get("body")
+        if not isinstance(body, dict):
+            checks.append({"check": "receipt_body", "ok": False,
+                           "detail": "receipt has no body object"})
+            errors.append("receipt: no body object")
+            body = {}
+        receipt_pq = body.get("signature_pq")
+        receipt_classic = body.get("signature")
+        if receipt_pq is not None:
+            if not receipt_classic:
+                checks.append({"check": "receipt_classic_half", "ok": False,
+                               "detail": "a hybrid receipt must carry both halves; the classic "
+                                         "signature is absent"})
+                errors.append("hybrid receipt: the classic half is missing")
+            else:
+                receipt_hybrid = True
+                _pq_unverifiable("receipt_signature", checks)
+        elif grant_pq is not None and classic_ok:
+            # The grant was issued hybrid but the receipt shows only the classic half. Whether that half was
+            # stripped is exactly what a verifier without ML-DSA cannot tell.
+            receipt_hybrid = True
+            _pq_unverifiable("receipt_signature", checks)
         recomputed = sha256_hex(jcs(body))
         same = recomputed == receipt.get("hash")
         checks.append({"check": "receipt_hash", "ok": same,
@@ -550,6 +669,23 @@ def verify(grant_path, intent_path, signers_path, receipt_path,
                        "detail": "commitment %s" % body.get("commitment")})
         if not bound:
             errors.append("receipt is for a different commitment")
+
+    if bundle_path:
+        bundle = _load(bundle_path)
+        sig = (bundle.get("signature") if isinstance(bundle, dict) else None)
+        sig = sig if isinstance(sig, dict) else {}
+        if sig.get("pq") is not None:
+            if not sig.get("value"):
+                checks.append({"check": "bundle_classic_half", "ok": False,
+                               "detail": "a hybrid bundle must carry both halves; the classic "
+                                         "signature is absent"})
+                errors.append("hybrid bundle: the classic half is missing")
+            else:
+                _pq_unverifiable("bundle_signature", checks)
+        elif receipt_hybrid or (grant_pq is not None and classic_ok):
+            _pq_unverifiable("bundle_signature", checks)
+
+    _scope_check(core, _scope_moment(receipt, now), checks, errors)
 
     undecidable = any(c.get("ok") is None for c in checks)
     return {"ok": not errors and not undecidable, "undecidable": undecidable,
@@ -564,11 +700,17 @@ def main(argv=None):
                     help="revoked key fingerprints (one per line)")
     ap.add_argument("--intent", default=None)
     ap.add_argument("--receipt", default=None)
+    ap.add_argument("--bundle", default=None,
+                    help="a bundle envelope: its two signature halves are reported")
     ap.add_argument("--namespace", default="mandate")
+    ap.add_argument("--now", type=float, default=None,
+                    help="judge scope.not_before/not_after at this epoch (default: the receipt's ts, "
+                         "or the wall clock for a bare grant)")
     args = ap.parse_args(argv)
     try:
         result = verify(args.grant, args.intent, args.signers, args.receipt,
-                        namespace=args.namespace, revoked_path=args.revoked)
+                        namespace=args.namespace, revoked_path=args.revoked,
+                        now=args.now, bundle_path=args.bundle)
     except (OSError, ValueError, KeyError) as exc:
         print(json.dumps({"ok": False, "errors": [str(exc)]}, indent=1))
         return 1
