@@ -56,10 +56,10 @@ is how to hand an auditor a redacted record that still proves it is the same rec
 and an honest comparison with the strongest open agent firewall; [`docs/TLS_INTERCEPT.md`](docs/TLS_INTERCEPT.md)
 is the optional TLS interception, including what a local CA costs you.
 
-**v1.0.60** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
+**v1.0.61** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
 
-**Status:** 1103 tests collected; 0 failed. On a host with Node and bubblewrap:
-**1098 passed, 5 skipped** (2026-12-03, 272 s); the skips are three documented
+**Status:** 1131 tests collected; 0 failed. On a host with Node and bubblewrap:
+**1126 passed, 5 skipped** (2026-12-04, 177 s); the skips are three documented
 coverage gaps (incidents that live outside this package), the offline-examples
 opt-in, and a sandbox probe that only runs where `bwrap` is absent.
 `python3 -m pytest -q tests/`.

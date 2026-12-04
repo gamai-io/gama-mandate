@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.61 — 2026-12-04
 
 - **`spec/verify_hybrid.py` checks both halves on every artifact.** A receipt or a bundle that carried only
   the PQ half was accepted (reproduced: forged receipt -> exit 0); an artifact whose `sig_pq.alg` said
