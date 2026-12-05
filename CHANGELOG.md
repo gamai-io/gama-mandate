@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.66 — 2026-12-05
+
+- Re-release through the release workflow so both the wheel and the sdist carry a PyPI
+  provenance attestation (1.0.65 wheel was uploaded locally and had none).
+
+
 ## 1.0.65 — 2026-12-05
 
 - **`mandate verify` checks a receipt offline, with a public key and nothing else.** The
