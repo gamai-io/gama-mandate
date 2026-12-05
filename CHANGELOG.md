@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.67 — 2026-12-06
+
+- Hybrid signatures: `mandate.pq` signs with Ed25519 and ML-DSA-65 over the same bytes, and
+  verification takes a `require` policy (`either` / `both` / `pq`). Responds to the December
+  2026 NSA post-quantum guidance without breaking existing verifiers. 8 tests.
+
+
 ## 1.0.66 — 2026-12-05
 
 - Re-release through the release workflow so both the wheel and the sdist carry a PyPI

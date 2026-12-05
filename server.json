@@ -7,12 +7,12 @@
     "url": "https://github.com/gamai-io/mandate",
     "source": "github"
   },
-  "version": "1.0.66",
+  "version": "1.0.67",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "gama-mandate",
-      "version": "1.0.66",
+      "version": "1.0.67",
       "transport": {
         "type": "stdio"
       },
