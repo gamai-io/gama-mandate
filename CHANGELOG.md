@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.0.65 — 2026-12-05
+
+- **`mandate verify` checks a receipt offline, with a public key and nothing else.** The
+  customer no longer has to trust our server, our CLI process or an `allowed_signers`
+  file: give it the artifact and the approver's public key (hex, base64, PEM or an
+  `ssh-ed25519 AAAA...` line, or a keyring with several keys) and it re-serialises the
+  document with JCS, recomputes the hash, checks the SSHSIG/Ed25519 signature in
+  process, and — when several entries are supplied — verifies every `parent_hash` /
+  `prev` link. Output is `{"valid", "errors", "kid", "checked"}`; exit 0 valid, 1
+  invalid, 2 unreadable input or key. The legacy
+  `--receipt/--intent/--grant` form is unchanged.
+
+  ```bash
+  mandate verify receipt.json --pubkey "$(cat approver_key.pub)"
+  mandate verify ledger-export.json --keyring approvers.txt
+  ```
+
+- Five mutation tests pin the failure modes: one changed byte, a wrong key, a broken
+  parent hash, a re-ordered array (same signature, different canonical bytes) and
+  empty/broken JSON. Re-ordering *object keys* still verifies, because JCS sorts them.
+- `tools/published_versions.json` catches up with the release (it still said 1.0.62,
+  which failed `test_published_versions`).
+
 ## 1.0.63 — 2026-12-04
 
 - **Listed in the official MCP registry as `io.github.renatoschust-dot/gama-mandate`.** The README now

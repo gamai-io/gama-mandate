@@ -27,6 +27,7 @@ from . import (
 )
 from . import report as audit_report
 from . import ship as ship_mod
+from . import verify as verify_mod
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -914,10 +915,29 @@ def main(argv=None) -> int:
     p_worm.add_argument("--retention-days", dest="retention_days", type=int, default=180)
     p_worm.add_argument("--anchors", default="anchors")
 
-    p_verify = sub.add_parser("verify")
-    p_verify.add_argument("--receipt", required=True)
-    p_verify.add_argument("--intent", required=True)
-    p_verify.add_argument("--grant", required=True)
+    p_verify = sub.add_parser(
+        "verify",
+        help="verify a receipt/grant/envelope offline against a public key "
+             "(or the legacy --receipt/--intent/--grant bundle)")
+    p_verify.add_argument("document", nargs="?", default=None,
+                          help="JSON file to verify; '-' reads stdin")
+    p_verify.add_argument("--stdin", action="store_true",
+                          help="read the document from stdin")
+    p_verify.add_argument("--pubkey", default=None,
+                          help="Ed25519 public key as hex, base64, PEM or "
+                               "'ssh-ed25519 AAAA...'")
+    p_verify.add_argument("--keyring", default=None,
+                          help="file with one key per line, optional kid prefix")
+    p_verify.add_argument("--parent", default=None,
+                          help="hash the first entry's parent must equal")
+    p_verify.add_argument("--namespace", default="mandate",
+                          help="SSHSIG namespace (default: mandate)")
+    p_verify.add_argument("--receipt", default=None,
+                          help="legacy: receipt ledger entry")
+    p_verify.add_argument("--intent", default=None,
+                          help="legacy: the intent the receipt refers to")
+    p_verify.add_argument("--grant", default=None,
+                          help="legacy: the grant that authorised the receipt")
 
     p_chain = sub.add_parser("chain")
     p_chain.add_argument("--ledger", default="ledger.jsonl")
@@ -2534,28 +2554,53 @@ def main(argv=None) -> int:
             return 0
 
         if args.cmd == "verify":
-            receipt = _read(args.receipt)
-            ok = core.verify_receipt(
-                receipt, _read(args.intent), _read(args.grant),
-                args.signers, revoked_path=args.revoked)
-            body = receipt.get("body") or {}
-            decision = str(body.get("decision") or "")
-            signed = bool(body.get("signature"))
-            authentic = signed
-            if not signed and getattr(args, "ledger", None):
-                try:
-                    authentic = any(entry.get("hash") == receipt.get("hash")
-                                    for entry in core.read_ledger(args.ledger))
-                except (OSError, core.MandateError):
-                    authentic = False
-            _emit({"valid": ok, "authentic": bool(ok and authentic),
-                   "decision": decision or None,
-                   # a tampered receipt must not look executed just because its
-                   # body still says so
-                   "executed": bool(ok and decision == "executed"),
-                   "observed": bool(ok and decision == "observe"),
-                   "signed": bool(body.get("signature"))}, None)
-            return 0 if ok else 1
+            if not (args.receipt or args.intent or args.grant or args.pubkey
+                    or args.keyring or args.stdin or args.document):
+                print("mandate verify: give a document (path, - or --stdin) with "
+                      "--pubkey/--keyring, or the legacy --receipt/--intent/--grant",
+                      file=sys.stderr)
+                return 2
+            if args.receipt or args.intent or args.grant:
+                if not (args.receipt and args.intent and args.grant):
+                    print("mandate verify: --receipt, --intent and --grant go together",
+                          file=sys.stderr)
+                    return 2
+                receipt = _read(args.receipt)
+                ok = core.verify_receipt(
+                    receipt, _read(args.intent), _read(args.grant),
+                    args.signers, revoked_path=args.revoked)
+                body = receipt.get("body") or {}
+                decision = str(body.get("decision") or "")
+                signed = bool(body.get("signature"))
+                authentic = signed
+                if not signed and getattr(args, "ledger", None):
+                    try:
+                        authentic = any(entry.get("hash") == receipt.get("hash")
+                                        for entry in core.read_ledger(args.ledger))
+                    except (OSError, core.MandateError):
+                        authentic = False
+                _emit({"valid": ok, "authentic": bool(ok and authentic),
+                       "decision": decision or None,
+                       # a tampered receipt must not look executed just because its
+                       # body still says so
+                       "executed": bool(ok and decision == "executed"),
+                       "observed": bool(ok and decision == "observe"),
+                       "signed": bool(body.get("signature"))}, None)
+                return 0 if ok else 1
+
+            # OFFLINE_VERIFY_CLI_V1 (2026-12-05): check a receipt or grant with a
+            # public key, no server, no signers file, no project install needed.
+            try:
+                verdict = verify_mod.verify_path(
+                    args.document, pubkey=args.pubkey, keyring=args.keyring,
+                    namespace=args.namespace, parent=args.parent,
+                    use_stdin=args.stdin)
+            except verify_mod.InputError as exc:
+                _emit({"valid": False, "errors": [str(exc)],
+                       "kid": None, "checked": 0}, None)
+                return 2
+            _emit(verdict, None)
+            return 0 if verdict.get("valid") else 1
 
         if args.cmd == "chain":
             entries = core.read_ledger(args.ledger)

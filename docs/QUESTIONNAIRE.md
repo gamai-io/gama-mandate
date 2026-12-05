@@ -1,4 +1,4 @@
-# Supplier questionnaire answers — gama-mandate 1.0.62
+# Supplier questionnaire answers — gama-mandate 1.0.65
 
 Generated 2026-12-01 from the shipped data (`mandate answers`). Every row names the artefact behind it; the gaps are listed, not implied.
 
@@ -32,7 +32,7 @@ Generated 2026-12-01 from the shipped data (`mandate answers`). Every row names 
 
 | package | latest | attestation | files |
 |---|---|---|---|
-| `gama-mandate` | 1.0.62 | **yes** (CI trusted publishing, PEP 740) | 2/2 |
+| `gama-mandate` | 1.0.65 | **yes** (CI trusted publishing, PEP 740) | 2/2 |
 | `sigil-profile` | 0.22.13 | **no** (token upload; 0.22.12 is the attested build) | 0/2 |
 | `gamai-plugins` | 0.2.17 | **no** (token upload; 0.2.16 is the attested build) | 0/2 |
 | `gamai-tripwire` | 0.9.9 | **no** (token upload; 0.9.7 is the attested build) | 0/2 |

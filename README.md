@@ -59,9 +59,9 @@ is how to hand an auditor a redacted record that still proves it is the same rec
 and an honest comparison with the strongest open agent firewall; [`docs/TLS_INTERCEPT.md`](docs/TLS_INTERCEPT.md)
 is the optional TLS interception, including what a local CA costs you.
 
-**v1.0.62** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
+**v1.0.65** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
 
-**Status:** 1131 tests collected; 0 failed. On a host with Node and bubblewrap:
+**Status:** 1141 tests collected; 0 failed. On a host with Node and bubblewrap:
 **1126 passed, 5 skipped** (2026-12-04, 177 s); the skips are three documented
 coverage gaps (incidents that live outside this package), the offline-examples
 opt-in, and a sandbox probe that only runs where `bwrap` is absent.
@@ -142,6 +142,23 @@ shared store section below covers multiple hosts or directories).
 | `grant` | a human signed *that exact* commitment with an Ed25519 key that never touches the agent host |
 | `redeem` | the grant was used once; the receipt is appended to a hash-chained ledger |
 | `verify` | anyone can check receipt + intent + grant offline, without trusting the broker |
+
+**Verify with nothing but a public key.** The command above is convenient; it is not
+the trust model. A customer can take the receipt (or a whole ledger export) to a machine
+that has never contacted us and check it against the approver's public key:
+
+```bash
+mandate verify receipt.json --pubkey "$(cat approver_key.pub)"
+# {"valid": true, "errors": [], "kid": "approver", "checked": 1}
+
+mandate verify ledger-export.json --keyring approvers.txt   # several keys, chain checked
+```
+
+`--pubkey` accepts hex, base64, PEM or an `ssh-ed25519 AAAA...` line; `--keyring` holds
+one key per line with an optional id. The verifier re-serialises the document with JCS,
+recomputes the hash, checks the Ed25519/SSHSIG signature in process (no `ssh-keygen`, no
+network), and when given an array checks every `parent_hash`/`prev` link. Exit codes:
+0 valid, 1 invalid, 2 unreadable input or key. `--stdin` reads the document from a pipe.
 
 **Post-quantum, when you want it.** `grant --pq-key K`, `redeem --pq-key K` and `export --pq-key K` make the
 grant, the receipt and the bundle envelope **hybrid**: Ed25519 *and* ML-DSA-65 (FIPS 204) over the same
