@@ -1,10 +1,17 @@
 """Hybrid Ed25519 + ML-DSA-65: the algorithm is a field, not an assumption."""
-import json
 
 import pytest
 
-from mandate.pq import (ED, HYBRID, MLDSA, algorithms, describe, generate_hybrid_keys,
-                        sign_hybrid, verify_hybrid)
+from mandate.pq import (
+    ED,
+    HYBRID,
+    MLDSA,
+    algorithms,
+    describe,
+    generate_hybrid_keys,
+    sign_hybrid,
+    verify_hybrid,
+)
 
 
 @pytest.fixture()

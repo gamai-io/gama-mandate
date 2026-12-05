@@ -21,7 +21,7 @@ from __future__ import annotations
 import base64
 import json
 import os
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Tuple
 
 ED = "ed25519"
 MLDSA = "ml-dsa-65"
@@ -128,7 +128,6 @@ def describe() -> Dict[str, Any]:
 
 def main(argv=None) -> int:
     import argparse
-    import sys
     ap = argparse.ArgumentParser(prog="mandate pq")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -136,19 +135,25 @@ def main(argv=None) -> int:
     k.add_argument("prefix")
 
     sg = sub.add_parser("sign", help="sign a file with both keys")
-    sg.add_argument("file"); sg.add_argument("--prefix", required=True); sg.add_argument("--out")
+    sg.add_argument("file")
+    sg.add_argument("--prefix", required=True)
+    sg.add_argument("--out")
 
     vf = sub.add_parser("verify", help="verify a hybrid signature over a file")
-    vf.add_argument("file"); vf.add_argument("sig"); vf.add_argument("--prefix", required=True)
+    vf.add_argument("file")
+    vf.add_argument("sig")
+    vf.add_argument("--prefix", required=True)
     vf.add_argument("--require", default="either", choices=["either", "both", "pq", "ed25519"])
 
     sub.add_parser("describe", help="what this install supports")
     a = ap.parse_args(argv)
 
     if a.cmd == "describe":
-        print(json.dumps(describe(), ensure_ascii=False, indent=1)); return 0
+        print(json.dumps(describe(), ensure_ascii=False, indent=1))
+        return 0
     if a.cmd == "keygen":
-        print(json.dumps(generate_hybrid_keys(a.prefix), ensure_ascii=False, indent=1)); return 0
+        print(json.dumps(generate_hybrid_keys(a.prefix), ensure_ascii=False, indent=1))
+        return 0
     if a.cmd == "sign":
         key = {"ed25519_private": a.prefix + ".ed25519.key",
                "mldsa65_private": a.prefix + ".mldsa65.key"}
@@ -156,7 +161,8 @@ def main(argv=None) -> int:
         text = json.dumps(sig, ensure_ascii=False, indent=1)
         if a.out:
             open(a.out, "w", encoding="utf-8").write(text)
-        print(text); return 0
+        print(text)
+        return 0
     if a.cmd == "verify":
         key = {"ed25519_public": a.prefix + ".ed25519.pub",
                "mldsa65_public": a.prefix + ".mldsa65.pub"}
