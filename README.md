@@ -1,5 +1,8 @@
 # Mandate
 
+<!-- mcp-name: io.github.gamai-io/gama-mandate
+<!-- mcp-name: io.github.renatoschust-dot/gama-mandate --> -->
+
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24732646.svg)](https://doi.org/10.5281/zenodo.24732646)
 
 [![tests](https://github.com/gamai-io/gama-mandate/actions/workflows/test.yml/badge.svg)](https://github.com/gamai-io/gama-mandate/actions/workflows/test.yml)

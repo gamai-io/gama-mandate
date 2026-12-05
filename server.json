@@ -1,0 +1,47 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.gamai-io/gama-mandate",
+  "title": "Mandate",
+  "description": "Signed, verifiable business commitments for AI agents: one-shot redeem, offline verify.",
+  "repository": {
+    "url": "https://github.com/gamai-io/mandate",
+    "source": "github"
+  },
+  "version": "1.0.64",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "gama-mandate",
+      "version": "1.0.64",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MANDATE_SIGNERS",
+          "description": "Path to the allowed_signers file holding approver public keys.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "trust/allowed_signers"
+        },
+        {
+          "name": "MANDATE_LEDGER",
+          "description": "Hash-chained ledger file where grants are redeemed and receipts are appended.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "ledger.jsonl"
+        },
+        {
+          "name": "MANDATE_POLICY",
+          "description": "Policy JSON that decides allow / ask / deny before a commitment is signed.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "policy.json"
+        }
+      ]
+    }
+  ]
+}

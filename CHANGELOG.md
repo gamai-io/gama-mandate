@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.63 — 2026-12-04
+
+- **Listed in the official MCP registry as `io.github.renatoschust-dot/gama-mandate`.** The README now
+  carries the `mcp-name` marker the registry verifies, so the existing `mandate-mcp` stdio server
+  (`mandate_check`, `mandate_propose`, `mandate_redeem`, `mandate_verify`) is discoverable from any
+  MCP client without extra packaging.
+
 ## 1.0.62 — 2026-12-04
 
 - **Trusted publishing works again after the repository rename.** The PyPI trusted publisher still named
