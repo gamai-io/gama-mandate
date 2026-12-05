@@ -7,12 +7,12 @@ repository in CI and can be checked at `pypi.org/integrity/...`.
 |---|---|---|---|
 | `gama-mandate` | 1.0.66 | **yes** (CI trusted publishing, PEP 740) | 2/2 |
 | `sigil-profile` | 0.22.13 | **ok** | 2/2 |
-| `gamai-plugins` | 0.2.17 | **ok** | 2/2 |
-| `gamai-tripwire` | 0.9.9 | **ok** | 2/2 |
-| `gamai-guard` | 1.5.17 | **ok** | 2/2 |
-| `gama-l` | 2.0.15 | **ok** | 1/1 |
+| `gamai-plugins` | 0.2.18 | **ok** | 2/2 |
+| `gamai-tripwire` | 0.9.10 | **ok** | 2/2 |
+| `gamai-guard` | 1.5.18 | **ok** | 2/2 |
+| `gama-l` | 2.0.16 | **ok** | 1/1 |
 | `proofgate-runtime` | 0.3.14 | **ok** | 2/2 |
-| `gamai-trust` | 0.4.5 | **ok** | 2/2 |
+| `gamai-trust` | 0.4.6 | **ok** | 2/2 |
 
 8/8 packages fully attested.
 
