@@ -110,7 +110,8 @@ def _cmd_doctor(args) -> int:
     result = doctor_mod.run(args.policy, args.signers,
                             getattr(args, "ledger", "ledger.jsonl"),
                             getattr(args, "anchors", "anchors"),
-                            bool(getattr(args, "online", False)))
+                            bool(getattr(args, "online", False)),
+                            getattr(args, "revoked", ""))
     if getattr(args, "text", False):
         print(doctor_mod.render(result))
     else:
@@ -1038,6 +1039,8 @@ def main(argv=None) -> int:
     p_doctor.add_argument("--anchors", default="anchors")
     p_doctor.add_argument("--online", action="store_true",
                           help="also check the RFC 3161 authority and PyPI attestations")
+    p_doctor.add_argument("--revoked", default=os.environ.get(
+        "MANDATE_REVOKED", "trust/revoked_signers"))
     p_doctor.add_argument("--text", action="store_true")
 
     p_revoke = sub.add_parser("revoke")

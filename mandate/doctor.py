@@ -135,10 +135,61 @@ def check_provenance(online: bool) -> dict:
                                            result.get("attested"), result.get("files_total")))
 
 
+def check_revocation(revoked: str) -> dict:
+    if not revoked:
+        return _line("revocation list", "warn", "no path configured: a compromised key cannot be retired")
+    if not os.path.exists(revoked):
+        return _line("revocation list", "warn", "%s does not exist yet (empty is fine, missing is not)" % revoked)
+    try:
+        from .keys import revoked_list
+        rows = revoked_list(revoked)
+    except Exception as exc:
+        return _line("revocation list", "fail", str(exc)[:120])
+    return _line("revocation list", "ok", "%d fingerprints revoked" % len(rows))
+
+
+def check_key_separation(signers: str) -> dict:
+    """An approver private key on the agent host defeats the whole design."""
+    from .sign import _parse_line  # same parser the verifier uses
+    fingerprints = set()
+    try:
+        for line in open(signers, encoding="utf-8"):
+            entry = _parse_line(line)
+            if entry:
+                fingerprints.add(entry["fingerprint"].lower().replace("sha256:", ""))
+    except OSError:
+        return _line("key separation", "skipped", "no signers file to compare against")
+    found = []
+    ssh_dir = os.path.expanduser("~/.ssh")
+    if os.path.isdir(ssh_dir):
+        import subprocess
+        for name in os.listdir(ssh_dir):
+            path = os.path.join(ssh_dir, name)
+            if not os.path.isfile(path) or name.endswith(".pub"):
+                continue
+            try:
+                proc = subprocess.run(["ssh-keygen", "-y", "-f", path], capture_output=True, timeout=10)
+                if proc.returncode != 0:
+                    continue
+                pub = proc.stdout.decode().strip().split()
+                if len(pub) < 2:
+                    continue
+                from .keys import fingerprint
+                if fingerprint(" ".join(pub[:2])).lower().replace("sha256:", "") in fingerprints:
+                    found.append(name)
+            except Exception:
+                continue
+    if found:
+        return _line("key separation", "fail",
+                     "approver private key on this host: %s" % ", ".join(found))
+    return _line("key separation", "ok", "no approver private key found under ~/.ssh")
+
+
 def run(policy: str = "", signers: str = "signers", ledger: str = "ledger.jsonl",
-        anchors_dir: str = "anchors", online: bool = False) -> dict:
+        anchors_dir: str = "anchors", online: bool = False, revoked: str = "") -> dict:
     checks = [
         check_python(), check_ssh_keygen(), check_policy(policy), check_signers(signers),
+        check_revocation(revoked), check_key_separation(signers),
         check_cgroup(), check_verifier(), check_ledger(ledger),
         check_anchor(ledger, anchors_dir), check_tsa(online), check_provenance(online),
     ]

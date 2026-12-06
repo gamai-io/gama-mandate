@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0 — 2026-12-06
+
+- `docs/THREAT_MODEL.md`: assets, adversaries, what is and is not protected, deployment rule.
+- `mandate.keys`: fingerprint, revoke, list, check over the same `revoked_signers` file the
+  verifier already reads; a revoked key stops verifying a valid signature.
+- `mandate doctor --revoked`: reports the revocation list, and fails `key separation` when an
+  approver private key sits on the agent host.
+- `mandate.auditor`: one zip with receipts, public keys, signers, revoked list, policy and a
+  manifest — everything a third party needs offline.
+
+
 ## 1.0.68 — 2026-12-06
 
 - Declare the optional extra `pq = ["cryptography>=45"]`. On a clean install without it,

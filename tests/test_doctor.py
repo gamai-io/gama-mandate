@@ -25,8 +25,11 @@ class Shape(unittest.TestCase):
     def setUpClass(cls):
         cls.result = doctor.run(online=False)
 
-    def test_ten_checks_with_allowed_states(self):
-        self.assertEqual(len(self.result["checks"]), 10)
+    def test_twelve_checks_with_allowed_states(self):
+        self.assertEqual(len(self.result["checks"]), 12)
+        names = {c["check"] for c in self.result["checks"]}
+        self.assertIn("revocation list", names)
+        self.assertIn("key separation", names)
         for check in self.result["checks"]:
             self.assertIn(check["state"], STATES, check)
             self.assertTrue(check["check"])
