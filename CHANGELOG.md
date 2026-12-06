@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 — 2026-12-06
+
+**A third signature family: SLH-DSA (FIPS 205), hash-based.** Ed25519 and ML-DSA-65 cover curves and lattices;
+if a single advance weakens both, a receipt has nothing left. `witness accept --slh-key K` adds SLH-DSA-128s and
+the note's `alg` becomes `ed25519+ml-dsa-65+slh-dsa-128s`, so the verifier requires all three and a missing family
+fails verification instead of passing as a downgrade. `mandate pq keygen --alg slh-dsa-128s` writes the key
+(JSON, 0600, `liboqs` required; without it the flag fails loudly).
+
+Measured: sign 453 ms, verify 0.4 ms, signature 7,856 B, public key 32 B — ~350× slower to sign than ML-DSA-65,
+hence opt-in and aimed at long-lived receipts (invoice archives), not per-event signing. 6 new tests; the SLH
+tests skip on hosts without `liboqs`, and the existing 1,150 keep passing.
+
 ## 1.1.1 — 2026-12-06
 
 - `mandate.hardware`: detect token support, print the enrollment command

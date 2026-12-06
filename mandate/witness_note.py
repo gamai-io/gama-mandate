@@ -46,7 +46,7 @@ def text_for(payload: dict, pinned_at: int) -> str:
 
 
 def make(sth: dict, key_path: str, signer: str, pinned_at: int | None = None,
-         pq_key_path: str | None = None) -> dict:
+         pq_key_path: str | None = None, slh_key_path: str | None = None) -> dict:
     payload = (sth or {}).get("sth") or {}
     when = int(pinned_at if pinned_at is not None else time.time() * 1000)
     text = text_for(payload, when)
@@ -54,7 +54,7 @@ def make(sth: dict, key_path: str, signer: str, pinned_at: int | None = None,
             "signature": sign.sign(text, key_path, NAMESPACE)}
     if pq_key_path:
         from . import hybrid
-        note["hybrid"] = hybrid.sign_note(text, key_path, str(signer), pq_key_path)
+        note["hybrid"] = hybrid.sign_note(text, key_path, str(signer), pq_key_path, slh_key_path)
     return note
 
 

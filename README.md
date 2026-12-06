@@ -166,6 +166,17 @@ canonical bytes. The verifier is given the public keys (`export-verify --pq-keys
 --pq-keys file`) and requires **both**; removing the PQ half is a failed verification, not a downgrade.
 Without a PQ key nothing changes, and existing receipts stay verifiable.
 
+**A third family, when the receipt must outlive the argument.** `witness accept --slh-key K` adds
+[SLH-DSA](https://csrc.nist.gov/pubs/fips/205/final) (FIPS 205, hash-based) next to Ed25519 and ML-DSA-65, and the
+receipt says so: `"alg": "ed25519+ml-dsa-65+slh-dsa-128s"`. Curves, lattices and hashes share no mathematics; a
+20-year invoice receipt should not rest on two of the three. The verifier requires every family the algorithm
+string promises — removing the hash-based half is a failed verification, not a downgrade.
+
+Measured on an 8-vCPU host: **sign 453 ms, verify 0.4 ms, signature 7,856 bytes, public key 32 bytes**. That is
+~350× slower to sign than ML-DSA-65, so it is opt-in and meant for long-lived evidence, not every event.
+`mandate pq keygen --out slh.key --alg slh-dsa-128s` creates the key. It needs `liboqs` + `liboqs-python`; without
+them the flag fails with a clear message instead of silently dropping a family (`mandate.slh.available()`).
+
 ## What else is in the box
 
 Each of these produces or protects the same receipt; none of them is a second product.
