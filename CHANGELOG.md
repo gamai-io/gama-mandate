@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.68 — 2026-12-06
+
+- Declare the optional extra `pq = ["cryptography>=45"]`. On a clean install without it,
+  `mandate.pq describe` now honestly reports `ml-dsa-65: false` instead of leaving the
+  caller to guess why hybrid verification fails.
+
+
 ## 1.0.67 — 2026-12-06
 
 - Hybrid signatures: `mandate.pq` signs with Ed25519 and ML-DSA-65 over the same bytes, and
