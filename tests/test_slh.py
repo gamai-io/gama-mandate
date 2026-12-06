@@ -12,7 +12,8 @@ import subprocess
 import tempfile
 import unittest
 
-from mandate import hybrid, slh, witness_note as wn
+from mandate import hybrid, slh
+from mandate import witness_note as wn
 
 STH = {"sth": {"log_name": "log1", "log_id": "id-1", "tree_size": 3, "root_hash": "ab" * 32}}
 
