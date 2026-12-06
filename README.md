@@ -61,7 +61,7 @@ is the optional TLS interception, including what a local CA costs you.
 
 **v1.1.1** — canonical commitment, Ed25519 grant, one-shot redeem, hash-chained receipt.
 
-**Status:** 1150 tests collected; 0 failed. On a host with Node and bubblewrap:
+**Status:** 1155 tests collected; 0 failed. On a host with Node and bubblewrap:
 **1126 passed, 5 skipped** (2026-12-04, 177 s); the skips are three documented
 coverage gaps (incidents that live outside this package), the offline-examples
 opt-in, and a sandbox probe that only runs where `bwrap` is absent.
