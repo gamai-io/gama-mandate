@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1 — 2026-12-06
+
+- `mandate.hardware`: detect token support, print the enrollment command
+  (`ssh-keygen -t ed25519-sk -O resident -O verify-required`), the signing command, and an
+  external-signer adapter for `sign_receipt_external`.
+- `docs/KEY_CEREMONY.md`: enroll, authorise, sign, require (`require_hardware_key`), prove.
+- `mandate doctor` reports `hardware key`: ok when an `sk-` line exists in allowed_signers,
+  warn when grants can still be signed by software keys, fail when `ssh-keygen -Y` is absent.
+
+
 ## 1.1.0 — 2026-12-06
 
 - `docs/THREAT_MODEL.md`: assets, adversaries, what is and is not protected, deployment rule.

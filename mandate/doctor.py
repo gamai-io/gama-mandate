@@ -185,11 +185,25 @@ def check_key_separation(signers: str) -> dict:
     return _line("key separation", "ok", "no approver private key found under ~/.ssh")
 
 
+def check_hardware() -> dict:
+    from . import hardware
+    info = hardware.detect()
+    if info["hardware_keys_in_signers"]:
+        return _line("hardware key", "ok",
+                     "%d sk- key(s) in allowed_signers; ssh-keygen -Y %s"
+                     % (info["hardware_keys_in_signers"], "available" if info["ssh-keygen -Y sign"] else "missing"))
+    if not info["ssh-keygen -Y sign"]:
+        return _line("hardware key", "fail", "ssh-keygen -Y sign is unavailable: a token cannot sign here")
+    return _line("hardware key", "warn",
+                  "no sk- key in allowed_signers: grants can be signed by software keys "
+                  "(set require_hardware_key on the effect to refuse them)")
+
+
 def run(policy: str = "", signers: str = "signers", ledger: str = "ledger.jsonl",
         anchors_dir: str = "anchors", online: bool = False, revoked: str = "") -> dict:
     checks = [
         check_python(), check_ssh_keygen(), check_policy(policy), check_signers(signers),
-        check_revocation(revoked), check_key_separation(signers),
+        check_revocation(revoked), check_key_separation(signers), check_hardware(),
         check_cgroup(), check_verifier(), check_ledger(ledger),
         check_anchor(ledger, anchors_dir), check_tsa(online), check_provenance(online),
     ]
