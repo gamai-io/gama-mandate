@@ -5,6 +5,6 @@
   "gamai-plugins": "0.2.18",
   "gamai-tripwire": "0.9.10",
   "gamai-trust": "0.4.6",
-  "proofgate-runtime": "0.3.14",
-  "sigil-profile": "0.22.13"
+  "proofgate-runtime": "0.3.15",
+  "sigil-profile": "0.22.15"
 }
