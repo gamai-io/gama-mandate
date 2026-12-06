@@ -18,7 +18,7 @@ import json
 import os
 import shutil
 import subprocess
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 
 def detect() -> Dict[str, Any]:
