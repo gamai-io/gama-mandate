@@ -427,6 +427,8 @@ def check_attestation(network: bool) -> list:
     want = json.loads((ROOT / "tools" / "published_versions.json").read_text(encoding="utf-8"))
     out: list = []
     attested: list = []
+    attested_files: set = set()
+    expected_files: set = set()
     missing: list = []
     unreachable = None
     for dist, version in sorted(want.items()):
@@ -445,11 +447,13 @@ def check_attestation(network: bool) -> list:
             break
         for file_url in files:
             name = file_url.rsplit("/", 1)[-1]
+            expected_files.add("%s %s" % (dist, name))
             prov = "https://pypi.org/integrity/%s/%s/%s/provenance" % (dist, version, name)
             request = urllib.request.Request(prov, method="HEAD")
             try:
                 with urllib.request.urlopen(request, timeout=30):
                     attested.append("%s %s" % (dist, name))
+                    attested_files.add("%s %s" % (dist, name))
             except urllib.error.HTTPError as exc:
                 if exc.code != 404:
                     _record(out, "%s: provenance probe" % dist, False, "HTTP %s" % exc.code,
@@ -466,9 +470,10 @@ def check_attestation(network: bool) -> list:
         _record(out, "every recorded version exists on PyPI", not missing,
                 "; ".join(missing) if missing else "%d/%d present" % (len(want), len(want)),
                 "%d present" % len(want), "%d missing" % len(missing))
-        _record(out, "no PEP 740 attestation on the recorded versions", not attested,
-                "; ".join(attested[:3]) if attested else "", "no attestation",
-                "%d attested" % len(attested))
+        gaps = expected_files - attested_files
+        _record(out, "every recorded file carries a PEP 740 attestation", not gaps,
+                "; ".join(sorted(gaps)[:4]) if gaps else "",
+                "%d files" % len(expected_files), "%d attested" % len(attested_files))
     return out
 
 
