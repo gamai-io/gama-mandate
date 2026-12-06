@@ -1,6 +1,6 @@
 # Supply chain status, package by package
 
-Taken 2026-11-28 from PyPI's own metadata. PEP 740 attestation means the file was built by the tagged
+Taken 2026-12-06 from PyPI's own metadata. PEP 740 attestation means the file was built by the tagged
 repository in CI and can be checked at `pypi.org/integrity/...`.
 
 | package | latest | attestation | files attested |
@@ -10,7 +10,7 @@ repository in CI and can be checked at `pypi.org/integrity/...`.
 | `gamai-plugins` | 0.2.18 | **ok** | 2/2 |
 | `gamai-tripwire` | 0.9.10 | **ok** | 2/2 |
 | `gamai-guard` | 1.5.18 | **ok** | 2/2 |
-| `gama-l` | 2.0.16 | **ok** | 1/1 |
+| `gama-l` | 2.0.17 | **yes** (CI trusted publishing, PEP 740) | 2/2 |
 | `proofgate-runtime` | 0.3.14 | **ok** | 2/2 |
 | `gamai-trust` | 0.4.6 | **ok** | 2/2 |
 

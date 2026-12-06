@@ -37,7 +37,7 @@ Generated 2026-12-01 from the shipped data (`mandate answers`). Every row names 
 | `gamai-plugins` | 0.2.18 | **no** (token upload; 0.2.16 is the attested build) | 0/2 |
 | `gamai-tripwire` | 0.9.10 | **no** (token upload; 0.9.7 is the attested build) | 0/2 |
 | `gamai-guard` | 1.5.18 | **no** (token upload; 1.5.16 is the attested build) | 0/2 |
-| `gama-l` | 2.0.16 | **no** (token upload; 2.0.13 is the attested build) | 0/2 |
+| `gama-l` | 2.0.17 | **yes** (CI trusted publishing; 2.0.16 was a token upload) | 2/2 |
 | `proofgate-runtime` | 0.3.14 | **no** (token upload; 0.3.12 is the attested build) | 0/2 |
 | `gamai-trust` | 0.4.6 | **no** (token upload; 0.4.3 is the attested build) | 0/2 |
 
