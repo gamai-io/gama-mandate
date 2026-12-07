@@ -29,6 +29,10 @@ except Exception:                               # pragma: no cover - old install
 from . import core, sign
 
 ALG = "ed25519+ml-dsa-65"
+# A third family, opt-in: hash-based signatures share no mathematics with curves or lattices, at the cost of a
+# 7,856-byte signature and a much slower signer. The alg string states which families the receipt actually
+# carries, so a verifier never guesses.
+ALG_FULL = "ed25519+ml-dsa-65+slh-dsa-128s"
 PQ_ALG = "ml-dsa-65"
 
 
@@ -72,21 +76,27 @@ def pq_verify(public_key_b64: str, signature_b64: str, message: str) -> bool:
 
 
 def sign_note(message: str, ed_key_path: str, ed_signer: str,
-              pq_key_path: str) -> dict:
-    return {"alg": ALG,
+              pq_key_path: str, slh_key_path: str | None = None) -> dict:
+    note = {"alg": ALG,
             "ed25519": sign.sign(message, ed_key_path, "mandate-witness"),
             "ed25519_signer": ed_signer,
             "ml-dsa-65": pq_sign(pq_key_path, message)}
+    if slh_key_path:
+        from . import slh
+        note["alg"] = ALG_FULL
+        note["slh-dsa-128s"] = slh.sign(slh_key_path, message)
+    return note
 
 
 def verify_note(message: str, hybrid: dict, ed_signers_path: str,
-                pq_keys: list[str], revoked_path: str | None = None) -> dict:
-    """Both halves must verify; `pq_keys` is the list of allowed ML-DSA public keys."""
-    result = {"valid": False, "ed25519": False, "ml_dsa": False, "alg": ""}
+                pq_keys: list[str], revoked_path: str | None = None,
+                slh_keys: list[str] | None = None) -> dict:
+    """Every family the alg promises must verify; `pq_keys`/`slh_keys` are the allowed public keys."""
+    result = {"valid": False, "ed25519": False, "ml_dsa": False, "slh_dsa": False, "alg": ""}
     if not isinstance(hybrid, dict):
         return result
     result["alg"] = str(hybrid.get("alg") or "")
-    if result["alg"] != ALG:
+    if result["alg"] not in (ALG, ALG_FULL):
         return result
     result["ed25519"] = bool(sign.verify(message, str(hybrid.get("ed25519_signer") or ""),
                                          str(hybrid.get("ed25519") or ""),
@@ -96,5 +106,13 @@ def verify_note(message: str, hybrid: dict, ed_signers_path: str,
     pub = str(pq.get("public_key") or "")
     result["ml_dsa"] = (pub in set(pq_keys)
                         and pq_verify(pub, str(pq.get("signature") or ""), message))
-    result["valid"] = bool(result["ed25519"] and result["ml_dsa"])
+    if result["alg"] == ALG_FULL:
+        # the alg promises a hash-based signature; a receipt without one is not a full receipt
+        from . import slh
+        entry = hybrid.get("slh-dsa-128s") or {}
+        public = str(entry.get("public_key") or "")
+        result["slh_dsa"] = bool(public and public in set(slh_keys or [])
+                                 and slh.verify(public, str(entry.get("signature") or ""), message))
+    result["valid"] = bool(result["ed25519"] and result["ml_dsa"]
+                           and (result["slh_dsa"] if result["alg"] == ALG_FULL else True))
     return result

@@ -5,12 +5,12 @@ repository in CI and can be checked at `pypi.org/integrity/...`.
 
 | package | latest | attestation | files attested |
 |---|---|---|---|
-| `gama-mandate` | 1.1.1 | **yes** (CI trusted publishing, PEP 740) | 2/2 |
+| `gama-mandate` | 1.2.0 | **yes** (CI trusted publishing, PEP 740) | 2/2 |
 | `sigil-profile` | 0.22.15 | **yes** (CI trusted publishing, PEP 740) | 2/2 |
 | `gamai-plugins` | 0.2.18 | **ok** | 2/2 |
 | `gamai-tripwire` | 0.9.10 | **ok** | 2/2 |
 | `gamai-guard` | 1.5.18 | **ok** | 2/2 |
-| `gama-l` | 2.0.17 | **yes** (CI trusted publishing, PEP 740) | 2/2 |
+| `gama-l` | 2.0.23 | **yes** (CI trusted publishing, PEP 740) | 2/2 |
 | `proofgate-runtime` | 0.3.15 | **yes** (CI trusted publishing, PEP 740) | 2/2 |
 | `gamai-trust` | 0.4.6 | **ok** | 2/2 |
 

@@ -221,7 +221,8 @@ def _cmd_witness(args) -> int:
                               dry_run=(cmd == "verify"),
                               key_path=getattr(args, "key", None),
                               signer=getattr(args, "signer", "witness"),
-                              pq_key_path=getattr(args, "pq_key", None))
+                              pq_key_path=getattr(args, "pq_key", None),
+                              slh_key_path=getattr(args, "slh_key", None))
             _emit(out, None)
             return 0
         if cmd == "show":
@@ -1086,6 +1087,8 @@ def main(argv=None) -> int:
     p_wa.add_argument("--key", default=None,
                       help="witness signing key; without it the state is a claim, not a note")
     p_wa.add_argument("--signer", default="witness")
+    p_wa.add_argument("--slh-key", dest="slh_key", default=None,
+                      help="adds SLH-DSA (hash-based) as a third signature family")
     p_wa.add_argument("--pq-key", dest="pq_key", default=None,
                       help="ML-DSA-65 key; makes the note hybrid (Ed25519 + ML-DSA)")
     p_wv = wit_sub.add_parser("verify")
@@ -1098,6 +1101,8 @@ def main(argv=None) -> int:
     pq_sub = p_pq.add_subparsers(dest="pq_cmd")
     p_pqk = pq_sub.add_parser("keygen")
     p_pqk.add_argument("--out", required=True)
+    p_pqk.add_argument("--alg", choices=("ml-dsa-65", "slh-dsa-128s"), default="ml-dsa-65",
+                       help="ml-dsa-65 (lattice, fast) or slh-dsa-128s (hash-based, opt-in third family)")
     p_wserve = wit_sub.add_parser("serve")
     p_wserve.add_argument("--state", required=True)
     p_wserve.add_argument("--token", default=os.environ.get(
@@ -2649,7 +2654,11 @@ def main(argv=None) -> int:
         if args.cmd == "pq":
             from . import hybrid
             if getattr(args, "pq_cmd", None) == "keygen":
-                public = hybrid.pq_keygen(args.out)
+                if getattr(args, "alg", "ml-dsa-65") == "slh-dsa-128s":
+                    from . import slh
+                    public = slh.keygen(args.out)
+                else:
+                    public = hybrid.pq_keygen(args.out)
                 _emit({"ok": True, "alg": hybrid.ALG, "public_key": public,
                        "private_key": args.out}, None)
                 return 0
