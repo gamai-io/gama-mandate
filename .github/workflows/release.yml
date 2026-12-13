@@ -109,6 +109,45 @@ jobs:
           prerelease: false
           generate_release_notes: true
 
+  sign:
+    # Two independent attestations on the same bytes, after publish: Sigstore's public log (keyless,
+    # GitHub OIDC) and a Bitcoin block via OpenTimestamps. Neither depends on GitHub or on this repo
+    # staying up, which is the point of an anchor. Runs after publish so a signing hiccup cannot
+    # withhold a wheel that provenance already covers — but it still leaves the run red.
+    needs: [publish]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign every distribution file (keyless)
+        run: |
+          set -euo pipefail
+          for f in dist/*.whl dist/*.tar.gz; do
+            [ -e "$f" ] || continue
+            cosign sign-blob --yes --bundle "$f.sigstore.json" "$f"
+          done
+      - name: Anchor the release digests in Bitcoin (OpenTimestamps)
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet opentimestamps-client
+          (cd dist && sha256sum *.whl *.tar.gz | tee SHA256SUMS)
+          ots stamp dist/SHA256SUMS
+          ots info dist/SHA256SUMS.ots | head -6 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: attestations
+          path: |
+            dist/*.sigstore.json
+            dist/SHA256SUMS
+            dist/SHA256SUMS.ots
+
   verify:
     # The README says "rebuilds are reproducible" and points at tools/verify_pypi.py, but nothing ran it:
     # a claim that only a human can check is a claim that stops being checked. (external review, 2026-11-30)

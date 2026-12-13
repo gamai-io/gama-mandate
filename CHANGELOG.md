@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.2 — 2026-12-13
+
+- **Release artefacts are now signed and anchored, not just attested.** A `sign` job runs after publish:
+  every wheel and sdist gets a keyless Sigstore bundle, and `SHA256SUMS` is stamped into the public
+  OpenTimestamps calendars so the digests exist in a Bitcoin block. PyPI provenance says "this was built
+  by that workflow"; Sigstore says "these bytes were signed now"; Bitcoin says "these digests existed
+  before this block" — three records from three systems, none of which is us.
+
+
 ## 1.2.1 — 2026-12-13
 
 - **TOCTOU between the limit check and the append (fixed).** `redeem` checked policy limits and
