@@ -6,7 +6,6 @@ cap. The checks now run again inside the lock, against the records read there.
 """
 from __future__ import annotations
 
-import os
 import pathlib
 import subprocess
 import tempfile
