@@ -40,7 +40,10 @@ Repository = "https://github.com/gamai-io/gama-mandate"
 Issues = "https://github.com/gamai-io/gama-mandate/issues"
 Changelog = "https://github.com/gamai-io/gama-mandate/blob/main/CHANGELOG.md"
 Site = "https://gamai.io"
-DOI = "https://doi.org/10.5281/zenodo.24732646"
+# Zenodo mints a DOI per release; the old fixed DOI pointed at v1.0.58 while the package is 1.2.1,
+# so the package metadata points at the repository instead of advertising a stale version DOI.
+Homepage = "https://github.com/gamai-io/gama-mandate"
+Releases = "https://github.com/gamai-io/gama-mandate/releases"
 Writing = "https://dev.to/renatoschustdot"
 
 [project.scripts]
