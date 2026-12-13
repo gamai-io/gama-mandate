@@ -528,28 +528,24 @@ def sbom(app_version: str = "", out_path: str = "sbom.json") -> dict:
             "files": len(files)}
 
 
-def payee_history(ledger_path: str, target: str, kind: str = "") -> dict:
-    """Has this bank ever paid this beneficiary before?
+def payee_history_from(entries: list[dict], target: str, kind: str = "") -> dict:
+    """`payee_history` over records the caller already holds (TOCTOU_V1).
 
-    A first-time payee approved by a human is the shape of the memory-poisoning
-    incidents: the instruction is planted weeks earlier, so the approver signs a
-    payee that looks ordinary. Counting prior payments turns that into a question
-    the human can answer.
+    The redeem path re-checks inside the ledger lock, and a second read there would race the file it
+    just locked; the records it read under the lock are the authority.
     """
     from . import normalize as _normalize
     want = _normalize.fold(target)
     first = last = None
     count = 0
     aliases = set()
-    for entry in _entries(ledger_path):
+    for entry in entries:
         body = entry.get("body") or {}
         if body.get("type") != "receipt":
             continue
-        # receipts carry the rendered effect; older ones carry the intent
         fields = ((body.get("render") or {}).get("fields")
                   or ((body.get("intent") or {}).get("effect")) or {})
         seen = str(fields.get("target") or "")
-        # NORMALIZE_V1: „Аpple" (ćirilično А) i „Apple\u200b" su isti primalac
         if _normalize.fold(seen) != want:
             continue
         if seen != str(target):
@@ -561,7 +557,19 @@ def payee_history(ledger_path: str, target: str, kind: str = "") -> dict:
         first = ts if first is None else min(first, ts)
         last = ts if last is None else max(last, ts)
     return {"target": str(target), "kind": kind or "", "payments": count,
-            "first_ts": first, "last_ts": last, "first_time": count == 0}
+            "first_ts": first, "last_ts": last, "first_time": count == 0,
+            "aliases": sorted(aliases)}
+
+
+def payee_history(ledger_path: str, target: str, kind: str = "") -> dict:
+    """Has this bank ever paid this beneficiary before?
+
+    A first-time payee approved by a human is the shape of the memory-poisoning
+    incidents: the instruction is planted weeks earlier, so the approver signs a
+    payee that looks ordinary. Counting prior payments turns that into a question
+    the human can answer.
+    """
+    return payee_history_from(_entries(ledger_path), target, kind)
 
 
 def decisions(ledger_path: str) -> dict:

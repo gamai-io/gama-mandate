@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.1 — 2026-12-13
+
+- **TOCTOU between the limit check and the append (fixed).** `redeem` checked policy limits and
+  governance caps *before* taking the ledger lock, so two redemptions of *different* grants could both
+  read a ledger with room and both append: 160 BAM against a 100 BAM cap, reproduced with two threads
+  (`tests/test_toctou.py` fails on the old code). The checks now run again inside the lock, against the
+  records read there, before the nonce is claimed and the receipt appended.
+- `governance.check(..., ledger=)`, `governance.last_control(..., ledger=)` and
+  `report.payee_history_from(records, ...)` accept records the caller already holds, so the in-lock
+  re-check does not read the file it just locked.
+- Verified, not changed: the actor is bound into the commitment (`intent_core` carries
+  `actor.agent/session` and `requested_by`), and a non-finite amount is refused by `propose` before any
+  limit is evaluated — both now have a test.
+
 ## 1.2.0 — 2026-12-06
 
 **A third signature family: SLH-DSA (FIPS 205), hash-based.** Ed25519 and ML-DSA-65 cover curves and lattices;

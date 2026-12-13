@@ -895,7 +895,8 @@ def build_receipt(intent: dict, grant_core: dict, commitment: str,
     return body
 
 
-def enforce_new_payee(intent: dict, policy: dict, ledger_path: str) -> None:
+def enforce_new_payee(intent: dict, policy: dict, ledger_path: str,
+                      ledger: list[dict] | None = None) -> None:
     """A policy can require that a beneficiary has been paid before.
 
     `effects.<kind>.new_payee` accepts "allow" (default), "ask" or "deny". It is a
@@ -912,7 +913,10 @@ def enforce_new_payee(intent: dict, policy: dict, ledger_path: str) -> None:
     target = str(effect.get("target") or "")
     if not target:
         return
-    history = _report.payee_history(ledger_path, target, str(effect.get("kind") or ""))
+    if ledger is not None:
+        history = _report.payee_history_from(ledger, target, str(effect.get("kind") or ""))
+    else:
+        history = _report.payee_history(ledger_path, target, str(effect.get("kind") or ""))
     fresh = history["first_time"]
     if not fresh and grace_h and history.get("first_ts"):
         fresh = (time.time() - float(history["first_ts"])) < grace_h * 3600
@@ -1077,9 +1081,38 @@ def _redeem(intent: dict, grant_obj: dict, signers_path: str,
             raise GrantReplayed("grant already used (nonce seen in another ledger)")
         return append_receipt(ledger_path, receipt)
     os.makedirs(os.path.dirname(os.path.abspath(ledger_path)), exist_ok=True)
+    # TOCTOU_V1 (2026-12-13): the limits were checked before the lock, so two redemptions of
+    # *different* grants could both read a ledger that had room and both append. The checks below
+    # read the ledger again inside the lock, where the append also happens. Same rules, same code,
+    # one authority: the file.
     with _ledger_lock(ledger_path):
-        if nonce in _used_nonces(ledger_path):
+        records = read_ledger(ledger_path)
+        if nonce and any(str(((entry.get("body") or {}).get("grant") or {}).get("nonce") or "")
+                         == nonce for entry in records):
             raise GrantReplayed("grant already used")
+        enforce_new_payee(intent, policy if isinstance(policy, dict) else load_policy(),
+                          ledger_path, ledger=records)
+        if policy is not None:
+            from . import governance as _governance_locked
+            from . import policychec as _policychec_locked
+            violations = _policychec_locked.check(intent, policy, records)
+            if violations:
+                raise PolicyDenied("policy: %s" % ", ".join(
+                    "%s (%s)" % (v["code"], v.get("detail", "")) for v in violations))
+            limits = dict(_governance_locked.DEFAULTS)
+            block = (policy or {}).get("limits") if isinstance(policy, dict) else None
+            if isinstance(block, dict):
+                limits.update({k: block[k] for k in _governance_locked.DEFAULTS if k in block})
+            effect_locked = intent.get("effect") or {}
+            value_locked = (effect_locked.get("amount") or {}).get("value")
+            pending_locked = ({"value": float(value_locked),
+                               "currency": str((effect_locked.get("amount") or {}).get("currency") or "")}
+                              if isinstance(value_locked, (int, float))
+                              and not isinstance(value_locked, bool) else None)
+            gov = _governance_locked.check(ledger_path, limits, pending=pending_locked,
+                                           ledger=records)
+            if not gov.get("allow"):
+                raise PolicyDenied("governance: %s" % (gov.get("code") or "denied"))
         if not claim_nonce_db(nonce, ledger_path):
             raise GrantReplayed("grant already used (nonce seen in another ledger)")
         return _append_locked(ledger_path, receipt)

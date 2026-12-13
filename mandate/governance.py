@@ -47,11 +47,11 @@ def load_limits(policy_path: str | None) -> dict:
     return limits
 
 
-def last_control(ledger_path: str) -> dict | None:
+def last_control(ledger_path: str, ledger: list[dict] | None = None) -> dict | None:
     """Return the most recent halt/resume record, if any."""
-    if not os.path.exists(ledger_path):
+    if ledger is None and not os.path.exists(ledger_path):
         return None
-    for entry in reversed(read_ledger(ledger_path)):
+    for entry in reversed(ledger if ledger is not None else read_ledger(ledger_path)):
         body = entry.get("body") or {}
         if body.get("type") == CONTROL_TYPE and body.get("action") in ("halt", "resume"):
             return body
@@ -78,11 +78,11 @@ def resume(ledger_path: str, reason: str, actor: str = "owner") -> dict:
     return _append_control(ledger_path, "resume", reason, actor)
 
 
-def _receipts(ledger_path: str) -> list[dict]:
-    if not os.path.exists(ledger_path):
+def _receipts(ledger_path: str, ledger: list[dict] | None = None) -> list[dict]:
+    if ledger is None and not os.path.exists(ledger_path):
         return []
     out = []
-    for entry in read_ledger(ledger_path):
+    for entry in (ledger if ledger is not None else read_ledger(ledger_path)):
         body = entry.get("body") or {}
         if body.get("type") == "receipt":
             out.append(body)
@@ -102,17 +102,17 @@ def _amount(body: dict) -> tuple[float, str]:
 
 
 def check(ledger_path: str, limits: dict, now: float | None = None,
-          pending: dict | None = None) -> dict:
+          pending: dict | None = None, ledger: list[dict] | None = None) -> dict:
     """`pending` is the effect about to run, {value, currency}; the cap must
     include it, otherwise one large payment walks through a small limit."""
     """Return {"allow": bool, "code": str, "detail": {...}} for the next effect."""
     now = time.time() if now is None else now
-    control = last_control(ledger_path)
+    control = last_control(ledger_path, ledger)
     if control and control.get("action") == "halt":
         return {"allow": False, "code": "halted",
                 "detail": {"reason": control.get("reason"), "since": control.get("ts")}}
 
-    receipts = _receipts(ledger_path)
+    receipts = _receipts(ledger_path, ledger)
     window = float(limits.get("window_seconds") or 0)
     in_window = [r for r in receipts if window <= 0 or now - float(r.get("ts") or 0) <= window]
 
