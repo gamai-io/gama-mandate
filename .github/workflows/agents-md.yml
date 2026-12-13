@@ -9,7 +9,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           fetch-depth: 0
+      - name: Resolve base (new branch/tag pushes send an all-zero 'before')
+        id: base
+        run: |
+          b="${{ github.event.pull_request.base.sha || github.event.before }}"
+          case "$b" in
+            ""|0000000000000000000000000000000000000000) b="$(git rev-parse HEAD~1 2>/dev/null || echo '')" ;;
+          esac
+          echo "sha=$b" >> "$GITHUB_OUTPUT"
       - name: Guard agent instruction files
         uses: gamai-io/agents-md-guard@0760a106587f6043a09180dfd55c012b934a091d  # pin: a branch can move under us
         with:
-          base: ${{ github.event.pull_request.base.sha || github.event.before }}
+          base: ${{ steps.base.outputs.sha }}
