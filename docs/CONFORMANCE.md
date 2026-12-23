@@ -1,6 +1,6 @@
 # Conformance — run the kit against *your* verifier
 
-An auditor should not have to trust our verifier. `spec/kit/` contains eight records with
+An auditor should not have to trust our verifier. `spec/kit/` contains eleven records with
 known outcomes; `tools/kit.py` runs them through any command that prints one JSON object:
 
 ```bash
@@ -26,7 +26,7 @@ ok   taint_mismatch        valid=False
 
 ## Why four "must fail" cases matter
 
-A verifier that returns `{"valid": true}` for everything scores 8/11 — not 11/11. The kit also
+A verifier that returns `{"valid": true}` for everything scores 1/11 — not 11/11. The kit also
 checks **why** a case fails: for `proof_tampered` it expects the first failing check to be
 `inclusion`, not `signature`. That is what separates "this bundle is broken" from "this
 verifier is checking the wrong thing".
@@ -35,14 +35,14 @@ verifier is checking the wrong thing".
 
 ```bash
 python3 tools/kit.py --verifier "<cmd>" --badge conformance.json --name "Ours"
-# ![mandate conformance](https://img.shields.io/badge/mandate%20conformance-8%2F8-brightgreen)
+# ![mandate conformance](https://img.shields.io/badge/mandate%20conformance-11%2F11-brightgreen)
 ```
 
 `conformance.json` is a record, not a sticker:
 
 ```json
 {"format": "mandate-conformance/1", "verifier": "Ours",
- "passed": 8, "failed": 0, "total": 8, "ok": true,
+ "passed": 11, "failed": 0, "total": 11, "ok": true,
  "checked_at": 1795805000, "cases": [{"case": "valid", "ok": true}, "..."]}
 ```
 
